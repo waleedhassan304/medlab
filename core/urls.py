@@ -1,0 +1,41 @@
+from django.contrib import admin
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from core.views import (
+    UserViewSet, BranchViewSet, DepartmentViewSet, ProfileViewSet, AnalyteViewSet,
+    PatientViewSet, DiagnosticOrderViewSet, SpecimenViewSet, ResultViewSet,
+    InvoiceViewSet, PaymentViewSet, DoctorCommissionEntryViewSet, ShiftRosterViewSet,
+    QualityControlRunViewSet, AdverseIncidentViewSet, HL7IngestionView,
+    HealthPingView, SyncBatchView, SystemMaintenanceView, DashboardStatsView,
+    AuthLoginView, AuthLogoutView, AuthMeView
+)
+
+router = DefaultRouter()
+router.register(r'users', UserViewSet)
+router.register(r'branches', BranchViewSet)
+router.register(r'departments', DepartmentViewSet)
+router.register(r'profiles', ProfileViewSet)
+router.register(r'analytes', AnalyteViewSet)
+router.register(r'patients', PatientViewSet)
+router.register(r'orders', DiagnosticOrderViewSet)
+router.register(r'specimens', SpecimenViewSet)
+router.register(r'results', ResultViewSet)
+router.register(r'invoices', InvoiceViewSet)
+router.register(r'payments', PaymentViewSet)
+router.register(r'commissions', DoctorCommissionEntryViewSet)
+router.register(r'shifts', ShiftRosterViewSet)
+router.register(r'qc-runs', QualityControlRunViewSet)
+router.register(r'incidents', AdverseIncidentViewSet)
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('api/auth/login/', AuthLoginView.as_view(), name='auth-login'),
+    path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
+    path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
+    path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/hl7/ingest/', HL7IngestionView.as_view(), name='hl7-ingest'),
+    path('api/v1/health/ping', HealthPingView.as_view(), name='health-ping'),
+    path('api/v1/sync/batch', SyncBatchView.as_view(), name='sync-batch'),
+    path('api/v1/system/maintenance', SystemMaintenanceView.as_view(), name='system-maintenance'),
+    path('api/', include(router.urls)),
+]

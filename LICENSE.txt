@@ -1,0 +1,7 @@
+MEDLAB CLINICAL LABORATORY MANAGEMENT SYSTEM (LIMS / LMS)
+Copyright (c) 2026 MedLab Technologies Pvt. Ltd. All rights reserved.
+
+Proprietary Clinical Information Software System.
+Compliant with Punjab Healthcare Commission (PHC) Standards & ISO 15189:2022.
+Unauthorized copying, decompilation, distribution or reverse engineering is strictly prohibited.
+

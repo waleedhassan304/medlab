@@ -1,0 +1,40 @@
+from django.db import models
+
+class QualityControlRun(models.Model):
+    analyte = models.ForeignKey('catalog.Analyte', on_delete=models.CASCADE, related_name='qc_runs')
+    control_lot_number = models.CharField(max_length=60, default='PC-9912')
+    control_level = models.CharField(max_length=50, default='Level 2 (Normal/Target)')
+    target_mean = models.DecimalField(max_digits=10, decimal_places=3)
+    standard_deviation = models.DecimalField(max_digits=10, decimal_places=3)
+    measured_value = models.DecimalField(max_digits=10, decimal_places=3)
+    z_score = models.DecimalField(max_digits=6, decimal_places=2)
+    westgard_rule_evaluation = models.CharField(max_length=200, default='All rules passed')
+    is_in_control = models.BooleanField(default=True)
+    technician = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    corrective_action = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    def __str__(self):
+        return f"QC for {self.analyte.name}: {self.measured_value} (Z={self.z_score})"
+
+class IncidentSeverity(models.TextChoices):
+    MINOR = 'MINOR', 'Minor (Near-Miss)'
+    MODERATE = 'MODERATE', 'Moderate (Delayed Report / Redraw)'
+    CRITICAL = 'CRITICAL', 'Critical (Adverse Clinical Deviation)'
+
+class AdverseIncident(models.Model):
+    incident_number = models.CharField(max_length=50, unique=True)
+    branch = models.ForeignKey('branches.Branch', on_delete=models.CASCADE)
+    severity = models.CharField(max_length=30, choices=IncidentSeverity.choices, default=IncidentSeverity.MINOR)
+    title = models.CharField(max_length=250)
+    description = models.TextField()
+    immediate_action_taken = models.TextField()
+    root_cause_analysis = models.TextField(blank=True, null=True)
+    capa_plan = models.TextField(blank=True, null=True)
+    reported_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    is_resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    def __str__(self):
+        return f"{self.incident_number}: {self.title} ({self.severity})"
+
