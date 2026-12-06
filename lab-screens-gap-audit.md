@@ -1,0 +1,105 @@
+# Lab Screens Gap Audit (Phase 18)
+
+Evidence: `docs/audit-buttons.md` (static scan of 13 `.jsx` files), `docs/audit-role-matrix.md` (live API, Docker stack up, 9 seeded roles). **No browser click-through was done**, so every status is `static` (code reading and API calls), not `browser-verified`.
+Status: Built = UI wired to API. Gap = UI exists, some buttons dead or local-only. Missing = no backend for it.
+
+## Cross-cutting findings
+1. **No server-side role gating.** All 9 roles got 200 on all 15 endpoints and could create a patient (`audit-role-matrix.md`). Only the React role map restricts access. Fix in Phase 19: DRF permission class per ViewSet, queryset scoped by `assigned_branch`.
+2. **21 buttons have no handler** (list below). **1 more** (`Digitally Sign & Release STAT Alert`, Pathologist) only changes local state.
+3. `GET /api/auth/me/` returns 400 for a plain GET with session cookie. Check in Phase 19.
+4. No endpoint for: audit log, inventory, B2B invoices, user settings, public verify, notifications, reconciliation, payout batches.
+5. Only 27 functions in `services/api.js`. Most tabs show seed JSON or local state.
+
+## Dead buttons (file, line, label, spec page)
+File | Line | Label | Page | Phase
+---|---|---|---|---
+SuperAdminDashboard | 213 | + Create New Profile / Analyte | 2 | 19
+SuperAdminDashboard | 292 | + Add Doctor Commission Agreement | 4 | 19
+SuperAdminDashboard | 340 | Export PHC Audit Bundle | 6 | 19
+LabAdminDashboard | 236 | + Publish New Weekly Roster | 9 | 20
+LabAdminDashboard | 346 | Download PHC Audit Bundle (ZIP) | 16 | 20
+LabAdminDashboard | 386 | + Generate Vendor Purchase Order | 17 | 20
+TechnicianWorkstation | 281 | Log QC Calibration Sign-off | 24 | 21
+TechnicianWorkstation | 295 | Reconnect Sockets | 59 | 25
+PathologistWorkstation | 226 | View Cumulative Delta History | 50 | 23
+PathologistWorkstation | 229 | Digitally Sign & Release STAT Alert (local only) | 52 | 23
+DoctorPortal | 134 | Batch Download (ZIP) | 40 | 23
+DoctorPortal | 167 | View PDF | 40 | 23
+DoctorPortal | 235 | Download Tax Statement PDF | 41 | 23
+PatientPortal | 85 | Generate 48-Hour Clinician Share Link | 47 | 24
+PatientPortal | 106 | Download Signed PDF | 47 | 24
+PhlebotomistWorkstation | 169 | Google Maps GPS | 53 | 24
+CorporateFinanceWorkstation | 134 | Export FBR Tax Schedule | 55 | 25
+CorporateFinanceWorkstation | 199 | Create Corporate Invoice | 55 | 25
+SystemContingencyConsole | 120 | Scan Another Barcode | 59 | 25
+SystemContingencyConsole | 123 | Return to Active Worklist | 59 | 25
+SystemContingencyConsole | 148 | Download SOP PDF | 59 | 25
+
+## Page matrix
+Page | Role | Status | Evidence | Phase
+---|---|---|---|---
+1 Global dashboard | Super Admin | Built | `getDashboardStats` | 19 (scope by role)
+2 Test catalog | Super Admin | Gap | discount policy wired, create button dead | 19
+3 RBAC and users | Super Admin | Gap | `users` endpoint exists, no UI calls | 19
+4 Commission rules | Super Admin | Gap | model `DoctorCommissionRule` exists, no endpoint, button dead | 19
+5 HL7 and API hub | Super Admin | Gap | `/api/hl7/ingest/` exists, no UI status or log | 19
+6 Audit log | Super Admin | Missing | no model, no endpoint, export dead | 19 (`AuditLog`)
+7 Branch hub | Super Admin | Gap | `getBranches` read only | 19
+8 Branch dashboard | Lab Admin | Built | `getDashboardStats` | 20
+9 Shift builder | Lab Admin | Gap | `getShiftRosters` read, publish dead | 20
+10 Technician activity | Lab Admin | Gap | `ShiftAttendance` has no endpoint | 20
+11 Reconciliation | Lab Admin | Missing | no close record | 20 (`DailyCashClose`)
+12 Dues ledger | Lab Admin | Gap | derive from `Invoice.dues_amount`, no endpoint | 20
+13 Commission ledger | Lab Admin | Built | `getDoctorCommissions` | 20
+14 Bulk payout | Lab Admin | Gap | single settle only | 20 (`PayoutBatch`)
+15 Analytics | Lab Admin | Gap | needs aggregate query | 20
+16 PHC hub | Lab Admin | Gap | bundle button dead | 20
+17 Inventory | Lab Admin | Missing | no model | 20 (`InventoryItem`)
+18 Incidents and CAPA | Lab Admin | Gap | `incidents` endpoint exists, UI unwired | 20
+19 Shift login and bench | Technician | Gap | `ShiftAttendance` unwired | 21
+20 Active shift dashboard | Technician | Gap | local data | 21
+21 Accessioning | Technician | Gap | `Specimen` endpoint exists, receive action missing | 21
+22 Pending worklist | Technician | Built | `getResults`, `getOrders` | 21
+23 Result entry and delta | Technician | Built | `updateResultValue` | 21
+24 QC monitor | Technician | Gap | `qc-runs` read exists, sign-off dead | 21
+25 Rejection and redraw | Technician | Gap | model fields exist, no action | 21
+26 Shift handover | Technician | Gap | `handover_notes` unwired | 21
+27 Preliminary and critical notify | Technician | Missing | no notification record | 21 (`CriticalNotification`)
+28 Front desk dashboard | Receptionist | Built | `getDashboardStats` | 22
+29 Registration and OCR | Receptionist | Built | `createPatient` (OCR not checked) | 22
+30 Returning patient | Receptionist | Built | `getPatients` | 22
+31 Test ordering | Receptionist | Built | `createOrderWithBilling` | 22
+32 POS checkout | Receptionist | Built | split payments in order call | 22
+33 Receipt and token | Receptionist | Gap | print path not checked | 22
+34 Collection coordination | Receptionist | Gap | local state | 22
+35 Report pickup | Receptionist | Gap | local state | 22
+36 Dues collection | Receptionist | Gap | no payment-on-existing-invoice call in `api.js` | 22
+37 Cash close | Receptionist | Missing | no close record | 22 (`DailyCashClose`)
+38 Doctor overview | Doctor | Built | `getOrders` | 23
+39 CPOE | Doctor | Built | `createOrderWithBilling` | 23
+40 Result roster | Doctor | Gap | View PDF and ZIP dead | 23
+41 Commission statements | Doctor | Gap | `getDoctorCommissions` read, PDF dead | 23
+42 Analytics | Doctor | Gap | local data | 23
+43 Profile and signature | Doctor | Gap | `digital_signature` field exists, no upload call | 23
+44 Patient home | Patient | Built | `getOrders` | 24
+45 Registration and booking | Patient | Missing | no booking model | 24 (`HomeCollectionRequest`)
+46 GPS tracking | Patient | Missing | no coordinates stored | 24
+47 Report vault | Patient | Gap | PDF and share link dead | 24
+48 Biomarker trends | Patient | Gap | derive from `Result`, no endpoint | 24
+49 Pathologist dashboard | Pathologist | Built | `getOrders` | 23
+50 Verification and signing | Pathologist | Built | `signReport`; delta history dead | 23
+51 Narrative studio | Pathologist | Missing | no storage | 23 (`narrative_report`)
+52 Critical management | Pathologist | Gap | release button local only | 23
+53 Phlebotomist dashboard | Phlebotomist | Gap | GPS button dead | 24
+54 Bedside scan | Phlebotomist | Built | `confirmSpecimenCollection` | 24
+55 B2B billing | Finance | Missing | no client model, 2 dead buttons | 25 (`CorporateClient`)
+56 Consolidated P and L | Super Admin | Gap | derive from invoices, no endpoint | 19
+57 Auth, MFA, biometric | Universal | Gap | `loginUser` only, MFA local | 25
+58 Settings | Universal | Missing | no save | 25 (`User.preferences`)
+59 Offline and maintenance | Universal | Gap | 3 dead buttons, sync API exists | 25
+60 Public QR verify | Public | Missing | no verify endpoint found in `core/urls.py` | 25 (`report_hash`)
+
+Totals: Built 16, Gap 33, Missing 11 (static judgement, not click-tested).
+
+## Planned schema (confirmed against audit)
+All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
