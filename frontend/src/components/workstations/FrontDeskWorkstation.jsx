@@ -9,11 +9,14 @@ import {
 } from 'lucide-react';
 import { 
   getProfiles, getPatients, createPatient, getDoctors, createDoctor, 
-  createOrderWithBilling, getPatientHistory 
+  createOrderWithBilling, getPatientHistory, getAgents 
 } from '../../services/api';
 
 export default function FrontDeskWorkstation() {
   const [activeTab, setActiveTab] = useState('pos'); // 'pos' or 'register' or 'history' or 'queue'
+  const [agents, setAgents] = useState([]);
+  const [agentId, setAgentId] = useState('');
+  useEffect(() => { getAgents().then((r) => setAgents(r.filter((x) => x.is_active))); }, []);
   const hosted = useSideNav('main', [{ id: 'pos', label: 'Patient Intake & POS', Icon: CreditCard }, { id: 'register', label: 'Register New Patient', Icon: UserPlus },
     { id: 'history', label: 'Patient Records & History', Icon: FileText }, { id: 'queue', label: 'Desk Operations', Icon: Clock }], activeTab,
     (id) => { setActiveTab(id); if (id === 'history' && selectedPatient && !patientHistory) handleLoadPatientHistory(selectedPatient); });
@@ -384,6 +387,7 @@ export default function FrontDeskWorkstation() {
       age: selectedPatient.age_years,
       cnic: selectedPatient.cnic,
       doctor_id: selectedDoctorId || undefined,
+      agent_id: agentId || undefined,
       doctor_name: customDoctorText,
       total_amount: subtotal,
       discount_amount: totalDiscount,
@@ -942,6 +946,15 @@ export default function FrontDeskWorkstation() {
                 </button>
               </div>
 
+              {agents.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5" htmlFor="order-agent">Marketing agent (optional):</label>
+                  <select id="order-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-800">
+                    <option value="">No agent</option>
+                    {agents.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.percentage_rate}%)</option>)}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                   Select Referring Doctor:
