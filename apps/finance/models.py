@@ -114,3 +114,38 @@ class DailyCashClose(models.Model):
 
     def __str__(self):
         return f"{self.branch.code} {self.business_date}"
+
+
+class Expense(models.Model):
+    """Money the branch spent (rent, salaries, reagents ...). Feeds the profit and loss page."""
+    CATEGORIES = [('RENT', 'Rent'), ('SALARIES', 'Salaries'), ('UTILITIES', 'Utilities'), ('REAGENTS', 'Reagents and consumables'),
+                  ('EQUIPMENT', 'Equipment and maintenance'), ('MARKETING', 'Marketing'), ('OTHER', 'Other')]
+    branch = models.ForeignKey('branches.Branch', on_delete=models.CASCADE, related_name='expenses')
+    category = models.CharField(max_length=20, choices=CATEGORIES, default='OTHER')
+    description = models.CharField(max_length=200)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    spent_on = models.DateField()
+    recorded_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CommissionAgent(models.Model):
+    """Marketing agent paid a percentage of the net bill of the orders they bring in."""
+    name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=30, blank=True, default='')
+    percentage_rate = models.DecimalField(max_digits=5, decimal_places=2)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
+class AgentCommissionEntry(models.Model):
+    agent = models.ForeignKey(CommissionAgent, on_delete=models.PROTECT, related_name='entries')
+    order = models.OneToOneField('clinical.DiagnosticOrder', on_delete=models.CASCADE, related_name='agent_entry')
+    billed_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    commission_earned = models.DecimalField(max_digits=12, decimal_places=2)
+    is_settled = models.BooleanField(default=False)
+    settlement_reference = models.CharField(max_length=100, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
