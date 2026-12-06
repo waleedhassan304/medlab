@@ -80,7 +80,7 @@ class BranchDashboardView(LabAdminView):
             'critical_results': crit,
             'rejected_specimens': Specimen.objects.filter(order__branch=b, status=SpecimenStatus.REJECTED).count(),
             'collected_today': float(Payment.objects.filter(invoice__branch=b, created_at__date=today).aggregate(s=models.Sum('amount'))['s'] or ZERO),
-            'open_dues': float(inv.aggregate(s=models.Sum('dues_amount'))['s'] or ZERO),
+            'open_dues': float(inv.filter(corporate_client__isnull=True).aggregate(s=models.Sum('dues_amount'))['s'] or ZERO),
             'staff_on_shift_today': ShiftRoster.objects.filter(branch=b, date=today, is_published=True).count(),
             'open_incidents': AdverseIncident.objects.filter(branch=b, is_resolved=False).count(),
             'low_stock_items': InventoryItem.objects.filter(branch=b, quantity__lte=models.F('reorder_level')).count(),
@@ -217,7 +217,7 @@ class DuesLedgerView(APIView):
     def get(self, request):
         b = resolve_branch(request)
         today = timezone.localdate()
-        invs = Invoice.objects.filter(branch=b, dues_amount__gt=0).select_related('patient').order_by('created_at')
+        invs = Invoice.objects.filter(branch=b, dues_amount__gt=0, corporate_client__isnull=True).select_related('patient').order_by('created_at')
         buckets = {name: ZERO for name, _, _ in self.BUCKETS}
         patients = {}
         for i in invs:
