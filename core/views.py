@@ -31,6 +31,7 @@ from rest_framework.exceptions import ValidationError
 from apps.clinical import result_rules
 from apps.clinical.numbering import create_numbered_order
 from apps.shifts.assignment import assign_order
+from apps.clinical.custody import record_event
 from apps.compliance.equipment import calibration_lock
 from apps.clinical.derived import DERIVED, apply_derived, maybe_auto_verify
 from django.core.mail import send_mail
@@ -732,7 +733,8 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']
     action_roles = {'confirm_collection': ['SUPER_ADMIN', 'LAB_ADMIN', 'PHLEBOTOMIST', 'RECEPTIONIST'],
                     'accession': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH],
-                    'reject': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']}
+                    'reject': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST'],
+                    'aliquot': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH], 'store': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH], 'dispose': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]}
     branch_field = 'order__branch'
     def get_queryset(self):
         qs = super().get_queryset()
@@ -742,6 +744,78 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     REJECT_CODES = ('HEMOLYZED', 'CLOTTED', 'INSUFFICIENT', 'WRONG_TUBE', 'LEAKING', 'UNLABELLED', 'STABILITY_EXCEEDED', 'OTHER')
     STABILITY_HOURS = 24  # shortcut: one limit for all tubes, upgrade to per-analyte stability limits
 
+    @action(detail=True, methods=['get'])
+    def custody(self, request, pk=None):
+        """Chain of custody: every hand-over of this tube and its aliquots."""
+        sp = self.get_object()
+        def row(s):
+            return {'barcode': s.barcode, 'status': s.status, 'storage_location': s.storage_location, 'retain_until': s.retain_until, 'disposed_at': s.disposed_at,
+                    'events': [{'event': e.event, 'by': (e.actor.get_full_name() or e.actor.username) if e.actor else None, 'location': e.location, 'note': e.note, 'at': e.at} for e in s.events.select_related('actor')]}
+        return Response({**row(sp), 'aliquots': [row(a) for a in sp.aliquots.order_by('id')], 'parent': sp.parent.barcode if sp.parent_id else None})
+    @action(detail=True, methods=['post'])
+    def aliquot(self, request, pk=None):
+        """Split a received tube into labelled child tubes. They carry no results and stay out of the worklist."""
+        sp = self.get_object()
+        try:
+            count = int(request.data.get('count', 1))
+        except (TypeError, ValueError):
+            count = 0
+        if not 1 <= count <= 10:
+            return Response({"error": "count must be between 1 and 10."}, status=status.HTTP_400_BAD_REQUEST)
+        if sp.parent_id or sp.status != SpecimenStatus.RECEIVED_BENCH or sp.disposed_at:
+            return Response({"error": "Only a tube received at the bench, and not itself an aliquot, can be split."}, status=status.HTTP_409_CONFLICT)
+        with transaction.atomic():
+            start = sp.aliquots.count()
+            kids = [Specimen.objects.create(barcode=f"{sp.barcode}-A{start + i}", order=sp.order, tube_type=str(request.data.get('tube_type') or sp.tube_type)[:100], department=sp.department,
+                                            status=SpecimenStatus.PROCESSED, parent=sp, collected_at=sp.collected_at) for i in range(1, count + 1)]
+            record_event(sp, 'ALIQUOTED', request.user, note=f"{count} aliquot(s): {', '.join(k.barcode for k in kids)}")
+            for k in kids:
+                record_event(k, 'ALIQUOTED', request.user, note=f'Created from {sp.barcode}')
+            log_action(request, 'specimen.aliquot', sp, {'count': count})
+        return Response({"status": "SUCCESS", "aliquots": [k.barcode for k in kids]}, status=status.HTTP_201_CREATED)
+    @action(detail=True, methods=['post'])
+    def store(self, request, pk=None):
+        """Put a tube in storage. Parent tubes can be stored only after their order is verified; aliquots any time."""
+        sp = self.get_object()
+        location = str(request.data.get('location', '')).strip()[:60]
+        try:
+            days = int(request.data.get('retention_days', 7))
+        except (TypeError, ValueError):
+            days = 0
+        if not location or not 1 <= days <= 365:
+            return Response({"error": "A storage location and a retention of 1 to 365 days are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if sp.disposed_at or sp.status in (SpecimenStatus.REJECTED, SpecimenStatus.PENDING_DRAW, SpecimenStatus.COLLECTED):
+            return Response({"error": f"A tube that is {sp.status} or already disposed cannot be stored."}, status=status.HTTP_409_CONFLICT)
+        if not sp.parent_id and sp.order.status not in (OrderStatus.VERIFIED, OrderStatus.DELIVERED):
+            return Response({"error": "Store the tube after the order is verified, so results can still be repeated."}, status=status.HTTP_409_CONFLICT)
+        sp.storage_location, sp.stored_at, sp.retain_until, sp.status = location, timezone.now(), timezone.localdate() + datetime.timedelta(days=days), SpecimenStatus.PROCESSED
+        sp.save(update_fields=['storage_location', 'stored_at', 'retain_until', 'status'])
+        record_event(sp, 'STORED', request.user, location=location, note=f'Keep for {days} days')
+        log_action(request, 'specimen.store', sp, {'location': location, 'days': days})
+        return Response({"status": "SUCCESS", "barcode": sp.barcode, "retain_until": sp.retain_until})
+    @action(detail=True, methods=['post'])
+    def dispose(self, request, pk=None):
+        """Discard a stored tube. Before the retention date a reason of 5+ characters is required."""
+        sp = self.get_object()
+        if not sp.stored_at or sp.disposed_at:
+            return Response({"error": "Only a stored tube that is not yet disposed can be discarded."}, status=status.HTTP_409_CONFLICT)
+        early = sp.retain_until and sp.retain_until > timezone.localdate()
+        reason = str(request.data.get('reason', '')).strip()
+        if early and len(reason) < 5:
+            return Response({"error": f"Retention runs until {sp.retain_until}. Give a reason (5+ characters) to dispose earlier.", "code": "RETENTION_NOT_REACHED"}, status=status.HTTP_409_CONFLICT)
+        sp.disposed_at, sp.disposed_by = timezone.now(), request.user
+        sp.save(update_fields=['disposed_at', 'disposed_by'])
+        record_event(sp, 'DISPOSED', request.user, location=sp.storage_location, note=reason or 'Retention period ended')
+        log_action(request, 'specimen.dispose', sp, {'early': bool(early)})
+        return Response({"status": "SUCCESS", "barcode": sp.barcode})
+    @action(detail=False, methods=['get'])
+    def storage(self, request):
+        """Stored tubes not yet disposed, oldest retention date first."""
+        today = timezone.localdate()
+        rows = self.get_queryset().filter(stored_at__isnull=False, disposed_at__isnull=True).select_related('order__patient').order_by('retain_until', 'id')
+        out = [{'id': s.id, 'barcode': s.barcode, 'order_number': s.order.order_number, 'patient': s.order.patient.full_name, 'location': s.storage_location,
+                'stored_at': s.stored_at, 'retain_until': s.retain_until, 'due': bool(s.retain_until and s.retain_until <= today), 'is_aliquot': bool(s.parent_id)} for s in rows]
+        return Response({'count': len(out), 'due': sum(1 for r in out if r['due']), 'rows': out})
     @action(detail=False, methods=['get'])
     def lookup(self, request):
         sp = self.get_queryset().filter(barcode=request.query_params.get('barcode', '').strip()).first()
@@ -766,6 +840,7 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         if sp.order.status in (OrderStatus.ORDERED, OrderStatus.COLLECTED):
             sp.order.status = OrderStatus.IN_PROCESS
             sp.order.save(update_fields=['status'])
+        record_event(sp, 'RECEIVED', request.user, note='Accessioned at the bench')
         log_action(request, 'specimen.accession', sp, {'barcode': sp.barcode})
         return Response({"status": "SUCCESS", "barcode": sp.barcode})
 
@@ -788,6 +863,7 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                 n = Specimen.objects.filter(order=sp.order, barcode__startswith=f"{sp.barcode.split('-R')[0]}-R").count() + 1
                 redraw = Specimen.objects.create(barcode=f"{sp.barcode.split('-R')[0]}-R{n}", order=sp.order, tube_type=sp.tube_type,
                                                  department=sp.department, status=SpecimenStatus.PENDING_DRAW)
+            record_event(sp, 'REJECTED', request.user, note=sp.rejection_reason)
             log_action(request, 'specimen.reject', sp, {'code': code, 'redraw': redraw.barcode if redraw else None})
             doctor = sp.order.referring_doctor
             if doctor and doctor.email:
@@ -810,8 +886,9 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         if sp.order.status == OrderStatus.ORDERED:
             sp.order.status = OrderStatus.COLLECTED
             sp.order.save(update_fields=['status'])
-        log_action(request, 'specimen.collect', sp, {'barcode': sp.barcode})
         temp = request.data.get('temperature', '4.2 C')
+        record_event(sp, 'COLLECTED', request.user, note=f'Cold chain {temp}')
+        log_action(request, 'specimen.collect', sp, {'barcode': sp.barcode})
         return Response({
             "status": "SUCCESS",
             "message": f"Specimen {sp.barcode} draw confirmed. Cold chain logged at {temp}."
