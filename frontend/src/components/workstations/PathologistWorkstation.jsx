@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 import React, { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, ListChecks, FileText, PhoneCall, CheckCircle2, AlertTriangle, Save } from 'lucide-react';
 import {
@@ -51,10 +52,11 @@ export default function PathologistWorkstation() {
   };
 
   const tabs = [['queue', ListChecks, 'Page 49: Verification Queue'], ['review', ShieldCheck, 'Pages 50 and 51: Review, Narrative & Sign'], ['critical', PhoneCall, 'Page 52: Critical Values']];
+  const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+      <div className={hosted ? 'hidden' : "flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold"}>
         {tabs.map(([id, Icon, label]) => (<button key={id} onClick={() => setTab(id)} className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-rose-600 text-rose-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><Icon className="w-4 h-4" /> {label}</button>))}
       </div>
       {notice && (
