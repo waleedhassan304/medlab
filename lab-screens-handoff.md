@@ -39,7 +39,7 @@ Phase | Scope | Status
 18 | Click-level audit of all 60 pages per role with a Playwright or vitest smoke script, produce `lab-screens-gap-audit.md` | Done (static + API, no browser pass), see `lab-screens-gap-audit.md`
 19 | Role enforcement plus Super Admin pages 1-7, 56 | Done (API smoke tested, 10 Django tests; no browser click-through)
 20 | Lab Admin pages 8-18 | Done (API smoke tested, 20 Django tests; no browser click-through)
-21 | Technician: accessioning, rejection/redraw, QC entry, handover, critical notify (19-27) | Not started
+21 | Technician pages 19-27 | Done (API smoke tested, 31 Django tests; no browser click-through)
 22 | Front Desk: collection desk, pickup, dues, cash close (28-37) | Not started
 23 | Doctor and Pathologist (38-43, 49-52) | Not started
 24 | Patient and Phlebotomist (44-48, 53-54) | Not started
@@ -94,3 +94,9 @@ Done:
 Open (spec features not built, see requirements out-of-scope list): shift swap workflow, reminder cadence and write-off (12), commission disputes (13), approval step for payouts (14), PHC evidence uploads and validity windows (16), FEFO lots and analyzer consumption and cold-chain sensors (17), automatic incident sources and SLA timers (18), refunds, petty cash and opening float (11).
 Known limits: list endpoints are paginated at 50, so the unsettled commission list and users list show the first 50 only (add `page_size_query_param` if this matters). PHC readiness shows real gaps in seed data (licence expiry in the past, staff without registration numbers). Purchase order suggests 2 x reorder level.
 Risky: no browser click-through yet.
+
+### Phase 21 (Technician pages 19 to 27)
+Done: see `.kiro/specs/lab-screens-21-technician/`. New: `CriticalNotification` table, `apps/compliance/westgard.py`, `apps/clinical/result_rules.py`, `core/views_bench.py`, specimen accession and reject actions (reject creates a redraw specimen), `results/{id}/enter` with reference range, critical and delta flags, QC record with Westgard and lock, shift clock in and out with handover rules. `TechnicianWorkstation.jsx` rewritten.
+Tests: `apps/compliance/test_westgard.py`, `apps/clinical/test_bench.py`. Run `docker compose exec web python manage.py test apps.compliance.test_westgard apps.clinical.test_bench`.
+Open: out-of-scope list in the spec (late clock-in approval, per-analyte stability, smear workflow, plausibility and AMR rules, QC target admin, L-J chart, patient SMS, 30 minute critical SLA timer). The delta check only compares against any earlier numeric result for the patient (released or not).
+Risky: no browser click-through. The seed data has old timestamps, so the worklist shows large elapsed times.
