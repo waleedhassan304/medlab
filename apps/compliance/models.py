@@ -64,3 +64,23 @@ class AuditLog(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("AuditLog entries cannot be deleted.")
+
+
+class InventoryItem(models.Model):
+    """Reagent or consumable lot held at a branch (page 17). One row per lot."""
+    branch = models.ForeignKey('branches.Branch', on_delete=models.CASCADE, related_name='inventory_items')
+    name = models.CharField(max_length=200)
+    sku = models.CharField(max_length=60)
+    lot_number = models.CharField(max_length=60, blank=True, default='')
+    unit = models.CharField(max_length=30, default='unit')
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    reorder_level = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    expiry_date = models.DateField(null=True, blank=True)
+    requires_cold_chain = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['branch', 'sku', 'lot_number'], name='unique_lot_per_branch')]
+
+    def __str__(self):
+        return f"{self.name} ({self.lot_number})"
