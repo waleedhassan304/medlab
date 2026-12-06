@@ -41,7 +41,7 @@ Phase | Scope | Status
 20 | Lab Admin pages 8-18 | Done (API smoke tested, 20 Django tests; no browser click-through)
 21 | Technician pages 19-27 | Done (API smoke tested, 31 Django tests; no browser click-through)
 22 | Front Desk pages 28-37 (no payment gateway, no SMS) | Done (API smoke tested, 13 Django tests; no browser click-through)
-23 | Doctor and Pathologist (38-43, 49-52) | Not started
+23 | Doctor and Pathologist (38-43, 49-52) | Done (API smoke tested, 20 new Django tests; no browser click-through)
 24 | Patient and Phlebotomist (44-48, 53-54) | Not started
 25 | Corporate finance, auth/settings, offline, public verify (55, 57-60) | Not started
 26 | Seed refresh, full role regression, final handover | Not started
@@ -107,3 +107,11 @@ Done: see `.kiro/specs/lab-screens-22-frontdesk/`. New `core/views_frontdesk.py`
 Tests: `apps/finance/test_frontdesk.py`.
 Open: not built list in the spec (chair board, no-show, signature pad, supervisor authentication, deposit task, POS batch reconciliation, refunds). Pickup state is derived from audit log rows. Seed dates are old, so token numbers only exist for orders created today.
 Risky: no browser click-through. The existing POS tab still has demo default amounts in its cash and card inputs.
+
+### Phase 23 (Doctor and Pathologist)
+Done: see `.kiro/specs/lab-screens-23-doctor-pathologist/`. Includes five real bugs fixed (broken email imports, report sent before signing, fixed signer name and fake authenticity code, PIN in the offline queue, client-set order total).
+Behaviour change: signing now needs the pathologist's account password (not PIN 1234). Seed password is `MedLab2026!`.
+Tests: `apps/clinical/test_clinician.py`. Run `docker compose exec web python manage.py test apps.clinical.test_clinician`.
+Open: out-of-scope list in the spec. The public verification code on the PDF QR is still the order number URL, real tamper-proof codes are phase 25. Email on signing uses the existing SMTP service (console or SMTP backend), not SMS.
+Risky: no browser click-through. The seed has 1 critical hold in the pathologist queue (order 99214), signing it needs a notification first.
+Reminder: after pulling migrations run `docker compose restart web` (the entrypoint applies them), otherwise endpoints return 500 for the missing column.
