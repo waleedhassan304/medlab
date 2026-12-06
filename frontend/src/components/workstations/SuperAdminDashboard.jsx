@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 ﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   Activity, ShieldCheck, DollarSign, FileText, Plus, CheckCircle2, AlertTriangle,
@@ -134,6 +135,7 @@ export default function SuperAdminDashboard() {
     ['commission_rules', DollarSign, 'Page 4: Commission Rules'], ['hl7', Cpu, 'Page 5: HL7 & API Hub'],
     ['audit_log', ShieldCheck, 'Page 6: Audit Log'], ['branches', Building2, 'Page 7: Branches'], ['pnl', BarChart3, 'Page 56: Consolidated P&L']
   ];
+  const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => { setTab(id); setForm(null); });
 
   const renderForm = () => {
     if (!form) return null;
@@ -193,7 +195,7 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+      <div className={hosted ? 'hidden' : "flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold"}>
         {tabs.map(([id, Icon, label]) => (
           <button key={id} onClick={() => { setTab(id); setForm(null); }}
             className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
