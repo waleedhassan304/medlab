@@ -15,13 +15,15 @@ const apiClient = axios.create({
   },
 });
 
+// Company-wide lists. The branch switcher must not hide users (new ones have no branch yet), branches or catalogue rows.
+const GLOBAL_PAGES = /^\/(users|branches|departments|analytes|profiles|commission-rules|hl7|audit)/;
 // Attach the DRF auth token to every request; drop the session on 401.
 apiClient.interceptors.request.use((config) => {
   const stored = getStoredAuthUser();
   if (stored && stored.token) {
     config.headers.Authorization = `Token ${stored.token}`;
     const br = localStorage.getItem('medlab_active_branch');
-    if (br && stored.role === 'SUPER_ADMIN' && (config.method || 'get') === 'get' && !(config.params && config.params.branch)) config.params = { ...config.params, branch: br };
+    if (br && stored.role === 'SUPER_ADMIN' && (config.method || 'get') === 'get' && !GLOBAL_PAGES.test(config.url || '') && !(config.params && config.params.branch)) config.params = { ...config.params, branch: br };
   }
   return config;
 });
