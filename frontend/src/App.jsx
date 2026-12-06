@@ -21,7 +21,7 @@ import SystemContingencyConsole from './components/workstations/SystemContingenc
 import SignInScreen from './components/auth/SignInScreen';
 import ResetPasswordScreen from './components/auth/ResetPasswordScreen';
 import ServerStatusBadge from './components/ServerStatusBadge';
-import { getStoredAuthUser, logoutUser } from './services/api';
+import { getStoredAuthUser, logoutUser, getBranches } from './services/api';
 
 // Strict Role-Based Access Control (RBAC) Workstation Permission Matrix
 const ROLE_WORKSTATION_MAP = {
@@ -92,6 +92,17 @@ const ROLE_WORKSTATION_MAP = {
   ]
 };
 
+const BranchSwitcher = () => {
+  const [list, setList] = useState([]);
+  useEffect(() => { getBranches().then((r) => setList(Array.isArray(r) ? r : (r && r.results) || [])); }, []);
+  return (
+    <select aria-label="Active branch" className="text-xs border border-slate-300 rounded px-2 py-1" value={localStorage.getItem('medlab_active_branch') || ''}
+      onChange={(e) => { e.target.value ? localStorage.setItem('medlab_active_branch', e.target.value) : localStorage.removeItem('medlab_active_branch'); window.location.reload(); }}>
+      <option value="">All branches</option>
+      {list.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+    </select>
+  );
+};
 export default function App() {
   const [currentUser, setCurrentUser] = useState(getStoredAuthUser());
   const [activeRole, setActiveRole] = useState(() => {
@@ -227,6 +238,7 @@ export default function App() {
         {/* Top Header */}
         <header className="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between shadow-sm z-10 flex-shrink-0">
           <div className="flex items-center gap-4">
+            {currentUser && currentUser.role === 'SUPER_ADMIN' && <BranchSwitcher />}
             <h1 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
               {activeRole === 'super_admin' && 'Enterprise Command Center (Pages 1-7 and 56)'}
               {activeRole === 'lab_admin' && 'Branch Operations (Pages 8-18)'}
