@@ -161,3 +161,9 @@ Real bug found by typing into the front desk form: registering a patient returne
 Browser form tests: `cd tests/ui; npm run forms` (7 scenarios, they clean up after themselves). Registration is rate limited to 10 per hour per address, if that test fails with "registration rejected" clear the cache (`docker compose exec web python manage.py shell -c "from django.core.cache import cache; cache.clear()"`).
 Totals now: 169 Django tests, 38 lifecycle checks, about 160 navigation clicks, 7 form scenarios.
 Still open: risks 1 and 2 of the phase 26 list (forms for signing, cash close, B2B payment, QC and the rider app only tested by API, real GPS, email, authenticator app and phone layout never tried), risks 6 and 7 (Redis state, legacy `tests/` scripts that print success without calling the API).
+
+### Phase 28 (remaining form tests and legacy warnings)
+`tests/ui/forms.mjs` now has 12 scenarios. Added: pathologist signs through the dialog (real password), front desk closes the cash drawer with a note count, finance records a corporate client payment, technician saves a QC run, phlebotomist completes a home visit (start, arrive, identity, tube scan, temperature). Each builds its data through the API and removes it afterwards (database cleanup uses `docker compose exec web python manage.py shell`, so the stack must be run with docker compose). Run twice in a row with no leftovers.
+The four legacy scripts in `tests/` print a warning that they make no API calls.
+Closed from the phase 26 risk list: risk 1 (data changing forms tested only by API) except the forms that were not in scope: shift roster edit, incident logging, user edit and password reset, B2B claim approval and PHC download. Risk 7 reduced to a warning banner.
+Still open: real GPS and HTTPS, real email delivery, a real authenticator app, phone-size layout, Redis state (risk 6).
