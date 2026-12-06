@@ -412,6 +412,7 @@ export default function FrontDeskWorkstation() {
         order_number: res.order_number,
         invoice_number: res.invoice_number,
         token_number: res.token_number,
+        assigned: res.assigned || {},
         barcode: res.barcode,
         barcodes: res.barcodes || [res.barcode],
         patient_name: selectedPatient.full_name,
@@ -537,6 +538,9 @@ export default function FrontDeskWorkstation() {
                 </div>
                 <div className="text-xs text-emerald-700">
                   Invoice <span className="font-mono font-bold">{orderSuccess.invoice_number}</span> • Token <span className="font-mono font-black text-emerald-800 bg-emerald-200 px-2 py-0.5 rounded">{orderSuccess.token_number}</span>
+                </div>
+                <div className="text-xs text-emerald-800" data-testid="order-assignment">
+                  Assigned on shift: Phlebotomist <b>{orderSuccess.assigned?.phlebotomist || 'nobody on shift yet'}</b> • Technician <b>{orderSuccess.assigned?.technician || 'nobody on shift yet'}</b> • Pathologist <b>{orderSuccess.assigned?.pathologist || 'nobody on shift yet'}</b>
                 </div>
               </div>
             </div>
