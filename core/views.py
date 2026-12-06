@@ -29,6 +29,7 @@ from apps.finance.models import DoctorCommissionRule
 from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
 from apps.clinical import result_rules
+from apps.clinical.numbering import create_numbered_order
 from apps.compliance import westgard
 from apps.finance.commission import accrue_commission
 from apps.clinical.verification import seal_order
@@ -309,9 +310,6 @@ class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         branch = self.request.user.assigned_branch or Branch.objects.first()
         kwargs = {}
-        if not serializer.validated_data.get('mr_number'):
-            count = Patient.objects.count() + 1
-            kwargs['mr_number'] = f"MR-{count:06d}"
         if not serializer.validated_data.get('registered_branch'):
             kwargs['registered_branch'] = branch
         serializer.save(**kwargs)
@@ -597,11 +595,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             final_net_payable = max(Decimal("0.00"), final_total_amount - total_discount)
 
             # 4. Create Diagnostic Order
-            order_count = DiagnosticOrder.objects.count() + 10001
-            order_num = f"ORD-2026-{order_count}"
-
-            order = DiagnosticOrder.objects.create(
-                order_number=order_num,
+            order, order_count = create_numbered_order(
                 patient=patient,
                 branch=branch,
                 referring_doctor=doctor,
@@ -657,7 +651,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                 created_barcodes.append(sp_barcode)
 
             # 6. Create Invoice & Split Payments
-            inv_num = f"INV-2026-{order_count - 1000}"
+            inv_num = f"INV-{order.order_number.split('-')[1]}-{order_count}"
             cash_paid = Decimal(str(data.get('cash_paid', 0)))
             card_paid = Decimal(str(data.get('card_paid', 0)))
             total_paid = cash_paid + card_paid
