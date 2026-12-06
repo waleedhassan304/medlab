@@ -459,6 +459,14 @@ class Command(BaseCommand):
             portal_patient.user_account = pu
             portal_patient.save(update_fields=['user_account'])
 
+        self.stdout.write("==> Step 12: Seeding a corporate client and report verification codes (phase 25)...")
+        from apps.finance.models import CorporateClient
+        from apps.clinical.verification import seal_order
+        CorporateClient.objects.get_or_create(name="Packages Limited", defaults=dict(
+            client_type="CORPORATE", contract_discount_pct=Decimal("15.00"), credit_limit=Decimal("2000000.00"), contact_email="hr@packages.example"))
+        for released in DiagnosticOrder.objects.filter(status=OrderStatus.DELIVERED, security_code__isnull=True):
+            seal_order(released)
+
         self.stdout.write(self.style.SUCCESS(
             "\n=====================================================================================\n"
             "==> SUCCESS: Lahore Main Hub Fully Seeded!\n"
