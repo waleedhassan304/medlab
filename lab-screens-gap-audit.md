@@ -45,17 +45,17 @@ Page | Role | Status | Evidence | Phase
 5 HL7 and API hub | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
 6 Audit log | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
 7 Branch hub | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
-8 Branch dashboard | Lab Admin | Built | `getDashboardStats` | 20
-9 Shift builder | Lab Admin | Gap | `getShiftRosters` read, publish dead | 20
-10 Technician activity | Lab Admin | Gap | `ShiftAttendance` has no endpoint | 20
-11 Reconciliation | Lab Admin | Missing | no close record | 20 (`DailyCashClose`)
-12 Dues ledger | Lab Admin | Gap | derive from `Invoice.dues_amount`, no endpoint | 20
-13 Commission ledger | Lab Admin | Built | `getDoctorCommissions` | 20
-14 Bulk payout | Lab Admin | Gap | single settle only | 20 (`PayoutBatch`)
-15 Analytics | Lab Admin | Gap | needs aggregate query | 20
-16 PHC hub | Lab Admin | Gap | bundle button dead | 20
-17 Inventory | Lab Admin | Missing | no model | 20 (`InventoryItem`)
-18 Incidents and CAPA | Lab Admin | Gap | `incidents` endpoint exists, UI unwired | 20
+8 Branch dashboard | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+9 Shift builder | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+10 Technician activity | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+11 Reconciliation | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+12 Dues ledger | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+13 Commission ledger | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+14 Bulk payout | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+15 Analytics | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+16 PHC hub | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+17 Inventory | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
+18 Incidents and CAPA | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
 19 Shift login and bench | Technician | Gap | `ShiftAttendance` unwired | 21
 20 Active shift dashboard | Technician | Gap | local data | 21
 21 Accessioning | Technician | Gap | `Specimen` endpoint exists, receive action missing | 21
@@ -99,7 +99,7 @@ Page | Role | Status | Evidence | Phase
 59 Offline and maintenance | Universal | Gap | 3 dead buttons, sync API exists | 25
 60 Public QR verify | Public | Missing | no verify endpoint found in `core/urls.py` | 25 (`report_hash`)
 
-Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built (not browser-verified). (static judgement, not click-tested).
+Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). (static judgement, not click-tested).
 
 ## Planned schema (confirmed against audit)
 All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
