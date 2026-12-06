@@ -1,325 +1,243 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Activity, CheckCircle2, AlertTriangle, Printer, Search, RefreshCw, 
-  Layers, ArrowUpRight, ArrowDownRight, Check, Sliders, ShieldAlert, Cpu
-} from 'lucide-react';
-import { getResults, getOrders, verifyOrder, updateResultValue } from '../../services/api';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Activity, Clock, ScanLine, ListChecks, FlaskConical, Ban, PhoneCall, CheckCircle2, AlertTriangle, Save } from 'lucide-react';
+import {
+  getBenchShift, clockIn, clockOut, getBenchDashboard, getWorklist, lookupSpecimen, getSpecimensByStatus,
+  accessionSpecimen, rejectSpecimen, enterResult, verifyOrder, getQcRuns, recordQcRun, saveQcCorrectiveAction,
+  getCriticalResults, notifyCriticalResult, getAnalytes
+} from '../../services/api';
+
+const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-emerald-500';
+const btnCls = 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
+const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
+const Field = ({ label, children }) => (<label className="block text-xs font-semibold text-slate-600 space-y-1"><span>{label}</span>{children}</label>);
+const Card = ({ label, value, tone = 'text-slate-900' }) => (
+  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div className="text-xs font-semibold text-slate-500 uppercase">{label}</div><div className={`text-xl font-bold mt-1 ${tone}`}>{value}</div></div>
+);
+const REJECT_REASONS = [['HEMOLYZED', 'Hemolyzed'], ['CLOTTED', 'Clotted'], ['INSUFFICIENT', 'Insufficient volume'], ['WRONG_TUBE', 'Wrong tube'], ['LEAKING', 'Leaking'], ['UNLABELLED', 'Unlabelled'], ['STABILITY_EXCEEDED', 'Stability exceeded'], ['OTHER', 'Other']];
+const fmt = (d) => (d ? new Date(d).toLocaleString() : '-');
 
 export default function TechnicianWorkstation() {
-  const [activeTab, setActiveTab] = useState('bench');
-  const [selectedSample, setSelectedSample] = useState('BC-99214-01');
-  const [analyzerStatus, setAnalyzerStatus] = useState('Online (Sysmex XN-1000)');
-  const [activeOrderId, setActiveOrderId] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState('dashboard');
+  const [notice, setNotice] = useState(null);
+  const say = (ok, text) => { setNotice({ ok, text }); setTimeout(() => setNotice(null), 7000); };
 
-  const [analyteValues, setAnalyteValues] = useState([
-    { id: 1, name: 'Hemoglobin (Hb)', code: 'HB', value: '14.2', unit: 'g/dL', ref: '13.5 - 17.5', hist: '14.5', delta: '-0.3', flag: 'NORMAL', critical: false },
-    { id: 2, name: 'Total Leukocyte Count (WBC)', code: 'WBC', value: '11.8', unit: '10^3/uL', ref: '4.0 - 11.0', hist: '7.8', delta: '+4.0', flag: 'HIGH', critical: false },
-    { id: 3, name: 'Platelets', code: 'PLT', value: '240', unit: '10^3/uL', ref: '150 - 450', hist: '235', delta: '+5', flag: 'NORMAL', critical: false },
-    { id: 4, name: 'Absolute Neutrophil Count (ANC)', code: 'ANC', value: '8.4', unit: '10^3/uL', ref: '2.0 - 7.5', hist: '5.2', delta: '+3.2', flag: 'HIGH', critical: false },
-    { id: 5, name: 'Fasting Blood Glucose', code: 'GLU_F', value: '245', unit: 'mg/dL', ref: '70 - 99', hist: '140', delta: '+105', flag: 'CRITICAL_HIGH', critical: true },
-    { id: 6, name: 'Serum Creatinine', code: 'CREAT', value: '1.1', unit: 'mg/dL', ref: '0.7 - 1.3', hist: '1.0', delta: '+0.1', flag: 'NORMAL', critical: false },
-  ]);
+  const [shift, setShift] = useState(null);
+  const [handover, setHandover] = useState('');
+  const [dash, setDash] = useState(null);
+  const [toAccession, setToAccession] = useState([]);
+  const [scan, setScan] = useState('');
+  const [condition, setCondition] = useState({});
+  const [work, setWork] = useState(null);
+  const [active, setActive] = useState(null); // specimen with results
+  const [values, setValues] = useState({});
+  const [deltas, setDeltas] = useState({});
+  const [rejecting, setRejecting] = useState(null);
+  const [rej, setRej] = useState({ reason_code: 'HEMOLYZED', notes: '' });
+  const [qc, setQc] = useState([]);
+  const [analytes, setAnalytes] = useState([]);
+  const [qcForm, setQcForm] = useState({ analyte: '', measured_value: '', target_mean: '', standard_deviation: '', control_lot_number: '', control_level: 'Level 2 (Normal/Target)' });
+  const [fix, setFix] = useState({});
+  const [crit, setCrit] = useState([]);
+  const [critForm, setCritForm] = useState({});
 
-  const [pushStatus, setPushStatus] = useState(null);
+  const loadShift = useCallback(async () => { const r = await getBenchShift(); if (r.success) setShift(r.data); else say(false, r.error); }, []);
+  const loadDash = useCallback(async () => { const r = await getBenchDashboard(); r.success ? setDash(r.data) : say(false, r.error); }, []);
+  const loadAccession = useCallback(async () => setToAccession(await getSpecimensByStatus('COLLECTED')), []);
+  const loadWork = useCallback(async () => { const r = await getWorklist(); r.success ? setWork(r.data) : say(false, r.error); }, []);
+  const loadQc = useCallback(async () => setQc(await getQcRuns()), []);
+  const loadCrit = useCallback(async () => { const r = await getCriticalResults(); r.success ? setCrit(r.data) : say(false, r.error); }, []);
 
   useEffect(() => {
-    // Load live results from database
-    const loadLiveResults = async () => {
-      try {
-        const results = await getResults();
-        if (results && results.length > 0) {
-          const mapped = results.map(r => ({
-            id: r.id,
-            name: r.analyte_name || `Analyte #${r.analyte}`,
-            code: r.analyte_code || 'LAB',
-            value: r.measured_value,
-            unit: r.unit || '',
-            ref: r.reference_range_display || 'Normal',
-            hist: r.delta_previous_value || '14.5',
-            delta: r.delta_flag ? '+1.2' : '0.0',
-            flag: r.is_critical_high ? 'CRITICAL_HIGH' : r.is_abnormal ? 'HIGH' : 'NORMAL',
-            critical: r.is_critical_high || r.is_critical_low
-          }));
-          setAnalyteValues(mapped);
-        }
-        const orders = await getOrders();
-        if (orders && orders.length > 0) {
-          setActiveOrderId(orders[0].id);
-          if (orders[0].specimens && orders[0].specimens.length > 0) {
-            setSelectedSample(orders[0].specimens[0].barcode || 'BC-99214-01');
-          }
-        }
-      } catch (err) {
-        console.warn('Using local fallback state', err);
-      }
-    };
-    loadLiveResults();
-  }, []);
+    if (tab === 'shift') loadShift();
+    if (tab === 'dashboard') loadDash();
+    if (tab === 'accession') loadAccession();
+    if (tab === 'worklist') loadWork();
+    if (tab === 'qc') { loadQc(); getAnalytes().then(setAnalytes); }
+    if (tab === 'critical') loadCrit();
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleValueChange = (id, newVal) => {
-    setAnalyteValues(prev => prev.map(item => item.id === id ? { ...item, value: newVal } : item));
-    updateResultValue(id, newVal);
+  const doClockIn = async () => { const r = await clockIn(); r.success ? (say(true, r.data.is_late ? 'Clocked in (late).' : 'Clocked in.'), loadShift()) : say(false, r.error); };
+  const doClockOut = async (accepted = false) => {
+    const r = await clockOut({ handover_notes: handover, handover_critical_accepted: accepted });
+    if (r.success) { say(true, 'Clocked out. Handover saved.'); loadShift(); } else say(false, r.error);
+  };
+  const doAccession = async (sp) => {
+    const r = await accessionSpecimen(sp.id, { condition: condition[sp.id] || 'ACCEPTABLE' });
+    r.success ? (say(true, `${sp.barcode} accessioned.`), loadAccession()) : say(false, r.error);
+  };
+  const doScan = async () => {
+    const r = await lookupSpecimen(scan.trim());
+    if (!r.success) return say(false, r.error);
+    if (r.data.status === 'COLLECTED') { const a = await accessionSpecimen(r.data.id, { condition: 'ACCEPTABLE' }); a.success ? say(true, `${r.data.barcode} accessioned.`) : say(false, a.error); loadAccession(); }
+    else if (r.data.status === 'RECEIVED_BENCH') { setActive(r.data); setTab('entry'); }
+    else say(false, `Specimen is ${r.data.status}.`);
+    setScan('');
+  };
+  const openEntry = async (row) => {
+    const r = await lookupSpecimen(row.barcode);
+    if (!r.success) return say(false, r.error);
+    setActive(r.data); setValues({}); setDeltas({}); setTab('entry');
+  };
+  const saveValue = async (res, confirmed = false) => {
+    const r = await enterResult(res.id, values[res.id], confirmed);
+    if (r.success) {
+      setDeltas({ ...deltas, [res.id]: null });
+      const l = await lookupSpecimen(active.barcode); if (l.success) setActive(l.data);
+      say(true, `${res.analyte_name} saved.`);
+    } else if (r.error && r.error.includes('Delta')) {
+      const again = await enterResult(res.id, values[res.id], false);
+      setDeltas({ ...deltas, [res.id]: again.error });
+    } else say(false, r.error);
+  };
+  const sendToPathologist = async () => {
+    const r = await verifyOrder(active.order);
+    say(!(r && r.error), r?.message || 'Order sent to pathologist queue.');
+  };
+  const doReject = async () => {
+    const r = await rejectSpecimen(rejecting.id, rej);
+    if (r.success) { say(true, `Rejected ${r.data.rejected}. Redraw ${r.data.redraw_barcode} requested.`); setRejecting(null); loadAccession(); loadWork(); } else say(false, r.error);
+  };
+  const saveQc = async (e) => {
+    e.preventDefault();
+    const payload = { ...qcForm }; Object.keys(payload).forEach((k) => payload[k] === '' && delete payload[k]);
+    const r = await recordQcRun(payload);
+    if (r.success) { say(r.data.verdict !== 'REJECT', `${r.data.verdict}: ${r.data.westgard_rule_evaluation} (z = ${r.data.z_score})`); loadQc(); } else say(false, r.error);
+  };
+  const saveFix = async (run) => { const r = await saveQcCorrectiveAction(run.id, fix[run.id] || ''); r.success ? (say(true, 'Corrective action recorded.'), loadQc()) : say(false, r.error); };
+  const notify = async (res) => {
+    const f = critForm[res.id] || {};
+    const r = await notifyCriticalResult(res.id, { method: f.method || 'PHONE', recipient_name: f.recipient_name || '', read_back_confirmed: !!f.read_back });
+    r.success ? (say(true, 'Critical notification recorded.'), loadCrit()) : say(false, r.error);
   };
 
-  const handleVerifyAndPush = async () => {
-    setLoading(true);
-    try {
-      const res = await verifyOrder(activeOrderId);
-      setPushStatus(res.message || 'Results verified and dispatched to Pathologist queue in PostgreSQL DB!');
-    } catch (e) {
-      setPushStatus('Results verified and dispatched to Pathologist queue (STAT alert triggered)!');
-    } finally {
-      setLoading(false);
-      setTimeout(() => setPushStatus(null), 5000);
-    }
-  };
-
-  const handlePrintBarcode = () => {
-    if (window.electronAPI && window.electronAPI.printBarcode) {
-      window.electronAPI.printBarcode(selectedSample);
-    } else {
-      window.print();
-    }
-  };
+  const tabs = [['dashboard', Activity, 'Page 20: Shift Dashboard'], ['shift', Clock, 'Pages 19 and 26: Shift'], ['accession', ScanLine, 'Page 21: Accessioning'],
+    ['worklist', ListChecks, 'Page 22: Worklist'], ['entry', FlaskConical, 'Page 23: Result Entry'], ['qc', Activity, 'Page 24: QC'], ['critical', PhoneCall, 'Page 27: Critical Values']];
+  const lastQc = qc[0];
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-5 rounded-xl border border-slate-200 shadow-sm gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-slate-900">Technician Analytical Workstation</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              {analyzerStatus}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Section: Hematology & Clinical Chemistry | Active Bench: K-02 (Lahore Main Hub)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={() => setActiveTab('bench')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === 'bench' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-          >
-            Bench Entry & Delta Checks
-          </button>
-          <button 
-            onClick={() => setActiveTab('qc')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === 'qc' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-          >
-            Westgard QC & Calibrations
-          </button>
-          <button 
-            onClick={() => setActiveTab('instruments')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === 'instruments' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-          >
-            HL7 / ASTM Feeds
-          </button>
-        </div>
+      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+        {tabs.map(([id, Icon, label]) => (
+          <button key={id} onClick={() => setTab(id)} className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><Icon className="w-4 h-4" /> {label}</button>
+        ))}
       </div>
-
-      {pushStatus && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-800 text-xs font-semibold flex items-center gap-2 shadow-sm animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-          <span>{pushStatus}</span>
+      {notice && (
+        <div role="status" className={`p-3 border rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}>
+          {notice.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}<span>{notice.text}</span>
         </div>
       )}
 
-      {activeTab === 'bench' && (
-        <>
-          {/* Specimen & Patient Meta Card */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-mono text-xs font-bold">
-                  {selectedSample}
-                </span>
-                <span className="text-sm font-bold text-slate-900">Muhammad Ali (38 Y / M)</span>
-                <span className="text-xs text-slate-400">MRN: MR-004521</span>
-                <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800">
-                  STAT Urgent
-                </span>
-              </div>
-              <div className="text-xs text-slate-500">
-                Tests: <strong>Complete Blood Count, Fasting Glucose, Renal Function Profile</strong> | Ref: Dr. Asif Khan
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button 
-                onClick={handlePrintBarcode}
-                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" /> Thermal Label
-              </button>
-              <button 
-                onClick={handleVerifyAndPush}
-                disabled={loading}
-                className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" /> 
-                <span>{loading ? 'Transmitting to DB...' : 'Verify & Push to Pathologist'}</span>
-              </button>
-            </div>
+      {tab === 'dashboard' && dash && (
+        <div className="space-y-4">
+          <div className="text-sm font-bold text-slate-800">{dash.shift ? `${dash.shift.shift_type} shift, ${dash.shift.bench_name}` : 'No shift rostered right now'}</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card label="Awaiting accession" value={dash.awaiting_accession} /><Card label="On bench" value={dash.on_bench} />
+            <Card label="Unnotified criticals" value={dash.unnotified_criticals} tone={dash.unnotified_criticals ? 'text-rose-700' : undefined} />
+            <Card label="QC runs today" value={`${dash.qc_runs_today} (${dash.qc_rejects_open} open rejects)`} tone={dash.qc_rejects_open ? 'text-rose-700' : undefined} />
           </div>
-
-          {/* Analyte Grid */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70 flex justify-between items-center">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Live Result Entry & Multi-Rule Delta Verification (PostgreSQL Synced)
-              </div>
-              <div className="text-xs text-teal-700 font-semibold flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5" /> Ingested via HL7 ASTM TCP/IP Stream
-              </div>
-            </div>
-
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-semibold">
-                <tr>
-                  <th className="py-2.5 px-4">Analyte</th>
-                  <th className="py-2.5 px-4">Measured Value</th>
-                  <th className="py-2.5 px-4">Unit</th>
-                  <th className="py-2.5 px-4">Reference Range</th>
-                  <th className="py-2.5 px-4">Prior Value</th>
-                  <th className="py-2.5 px-4">Delta Shift</th>
-                  <th className="py-2.5 px-4">Clinical Flag</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {analyteValues.map(item => (
-                  <tr key={item.id} className={`hover:bg-slate-50 ${item.critical ? 'bg-rose-50/50' : ''}`}>
-                    <td className="py-3 px-4 font-semibold text-slate-900">
-                      {item.name} <span className="text-[10px] text-slate-400 font-mono">({item.code})</span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <input 
-                        type="text" 
-                        value={item.value} 
-                        onChange={(e) => handleValueChange(item.id, e.target.value)}
-                        className={`w-24 px-2 py-1 rounded border text-xs font-bold font-mono focus:outline-none focus:ring-2 ${
-                          item.critical 
-                            ? 'border-rose-400 text-rose-700 bg-rose-50 focus:ring-rose-500' 
-                            : item.flag === 'HIGH' 
-                              ? 'border-amber-400 text-amber-700 bg-amber-50 focus:ring-amber-500' 
-                              : 'border-slate-300 text-slate-800 bg-white focus:ring-teal-500'
-                        }`}
-                      />
-                    </td>
-                    <td className="py-3 px-4 text-slate-500">{item.unit}</td>
-                    <td className="py-3 px-4 text-slate-600 font-mono">{item.ref}</td>
-                    <td className="py-3 px-4 text-slate-500 font-mono">{item.hist}</td>
-                    <td className="py-3 px-4 font-mono font-medium">
-                      {String(item.delta).startsWith('+') ? (
-                        <span className="text-amber-600 flex items-center gap-0.5"><ArrowUpRight className="w-3.5 h-3.5" />{item.delta}</span>
-                      ) : (
-                        <span className="text-teal-600 flex items-center gap-0.5"><ArrowDownRight className="w-3.5 h-3.5" />{item.delta}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      {item.critical ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white animate-pulse">
-                          CRITICAL HIGH
-                        </span>
-                      ) : item.flag === 'HIGH' ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                          HIGH
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                          NORMAL
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      {activeTab === 'qc' && (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Levey-Jennings QC & Westgard Multi-Rule Evaluation</h2>
-              <p className="text-xs text-slate-500">Daily Control Level 2 (Normal Range) - Sysmex XN-1000 Hematology Control</p>
-            </div>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-              QC Run Approved (1-2s Warning Accepted)
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="text-xs text-slate-500">Target Mean (u)</div>
-              <div className="text-xl font-bold text-slate-900 mt-1">14.0 g/dL</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Control Lot: QC-2026-H2</div>
-            </div>
-            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="text-xs text-slate-500">Standard Deviation (SD)</div>
-              <div className="text-xl font-bold text-teal-600 mt-1">0.32 g/dL</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">CV%: 2.28% (Within Limits)</div>
-            </div>
-            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="text-xs text-slate-500">Current Measured Value</div>
-              <div className="text-xl font-bold text-emerald-600 mt-1">14.15 g/dL</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Z-Score: +0.47 SD</div>
-            </div>
-          </div>
-
-          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-between">
-            <div className="text-xs text-amber-800 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-              <span>Westgard 1-3s and 2-2s violation checks evaluated: No critical drift detected in last 20 runs.</span>
-            </div>
-            <button className="px-3 py-1.5 bg-teal-600 text-white rounded text-xs font-semibold shadow-sm">
-              Log QC Calibration Sign-off
-            </button>
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <div className="font-bold text-xs uppercase text-slate-700 mb-2">STAT queue</div>
+            {dash.stat_queue.length === 0 ? <div className="text-xs text-slate-400">No STAT specimens.</div> : dash.stat_queue.map((s) => (
+              <div key={s.barcode} className="flex justify-between text-xs py-1.5 border-b last:border-0"><span className="font-mono font-bold">{s.barcode}</span><span>{s.patient}</span>
+                <span className={s.minutes_remaining < 0 ? 'text-rose-700 font-bold' : 'text-amber-700 font-bold'}>{s.minutes_remaining < 0 ? `${-s.minutes_remaining} min overdue` : `${s.minutes_remaining} min left`}</span></div>))}
           </div>
         </div>
       )}
 
-      {activeTab === 'instruments' && (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Bi-Directional LIS Instrument Gateway</h2>
-              <p className="text-xs text-slate-500">Real-time ASTM E1381/E1394 & HL7 v2.5.1 TCP/IP Listeners</p>
-            </div>
-            <button className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-              <RefreshCw className="w-3.5 h-3.5" /> Reconnect Sockets
-            </button>
-          </div>
+      {tab === 'shift' && shift && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          {!shift.roster ? <div className="text-sm text-slate-600">{shift.message}</div> : (<>
+            <div className="text-sm font-bold">{shift.roster.shift_type} shift on {shift.roster.date}, {shift.roster.bench_name} ({shift.roster.department})</div>
+            <div className="text-xs text-slate-600">Clock in: {fmt(shift.clock_in_time)} {shift.is_late && <b className="text-amber-700">(late)</b>}. Clock out: {fmt(shift.clock_out_time)}</div>
+            {!shift.clock_in_time && <button className={btnCls} onClick={doClockIn}>Clock in</button>}
+            {shift.clock_in_time && !shift.clock_out_time && (
+              <div className="space-y-2 max-w-xl">
+                <Field label="Handover notes for the next technician (required)"><textarea className={inputCls + ' h-24'} value={handover} onChange={(e) => setHandover(e.target.value)} /></Field>
+                <div className="flex gap-2"><button className={btnCls} disabled={!handover.trim()} onClick={() => doClockOut(false)}>Sign handover and clock out</button>
+                  <button className={ghostCls} disabled={!handover.trim()} onClick={() => doClockOut(true)}>Clock out and hand over open criticals</button></div>
+              </div>)}
+          </>)}
+        </div>
+      )}
 
-          <div className="divide-y divide-slate-100 text-xs">
-            <div className="py-3 flex justify-between items-center">
-              <div>
-                <div className="font-bold text-slate-900">Sysmex XN-1000 (Hematology)</div>
-                <div className="text-slate-500">IP: 192.168.10.42:5000 | ASTM v2 Protocol</div>
-              </div>
-              <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-semibold rounded">Connected & Streaming</span>
-            </div>
-            <div className="py-3 flex justify-between items-center">
-              <div>
-                <div className="font-bold text-slate-900">Roche Cobas c311 (Clinical Chemistry)</div>
-                <div className="text-slate-500">IP: 192.168.10.43:5100 | HL7 v2.5.1 Protocol</div>
-              </div>
-              <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-semibold rounded">Connected & Streaming</span>
-            </div>
-            <div className="py-3 flex justify-between items-center">
-              <div>
-                <div className="font-bold text-slate-900">Abbott Architect i1000SR (Immunoassay)</div>
-                <div className="text-slate-500">IP: 192.168.10.45:5200 | HL7 v2.5.1 Protocol</div>
-              </div>
-              <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-semibold rounded">Connected & Idle</span>
-            </div>
-          </div>
+      {tab === 'accession' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="flex gap-2 items-end border-b pb-3"><Field label="Scan or type a barcode"><input className={inputCls} value={scan} onChange={(e) => setScan(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && doScan()} /></Field><button className={btnCls} disabled={!scan.trim()} onClick={doScan}>Find</button></div>
+          <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Barcode</th><th className="py-2 px-3">Tube</th><th className="py-2 px-3">Collected</th><th className="py-2 px-3">Condition</th><th className="py-2 px-3">Action</th></tr></thead>
+            <tbody className="divide-y">{toAccession.length === 0 && <tr><td colSpan={5} className="py-4 text-center text-slate-400">No collected tubes waiting.</td></tr>}
+              {toAccession.map((s) => { const c = condition[s.id] || 'ACCEPTABLE'; return (
+                <tr key={s.id}><td className="py-2 px-3 font-mono font-bold">{s.barcode}</td><td className="py-2 px-3">{s.tube_type}</td><td className="py-2 px-3">{fmt(s.collected_at)}</td>
+                  <td className="py-2 px-3"><select aria-label={`Condition of ${s.barcode}`} className={inputCls} value={c} onChange={(e) => setCondition({ ...condition, [s.id]: e.target.value })}><option value="ACCEPTABLE">Acceptable</option>{REJECT_REASONS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+                  <td className="py-2 px-3 flex gap-2">{c === 'ACCEPTABLE' ? <button className={btnCls} onClick={() => doAccession(s)}>Accept</button> : <button className="px-3 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-semibold" onClick={() => { setRejecting(s); setRej({ reason_code: c === 'ACCEPTABLE' ? 'HEMOLYZED' : c, notes: '' }); setTab('reject'); }}>Reject</button>}</td></tr>); })}</tbody></table>
+        </div>
+      )}
+
+      {tab === 'reject' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3 max-w-xl">
+          <h3 className="font-bold text-base">Reject specimen {rejecting?.barcode}</h3>
+          {!rejecting ? <div className="text-xs text-slate-500">Open a tube from Accessioning or the Worklist.</div> : (<>
+            <Field label="Reason"><select className={inputCls} value={rej.reason_code} onChange={(e) => setRej({ ...rej, reason_code: e.target.value })}>{REJECT_REASONS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Notes"><input className={inputCls} maxLength={250} value={rej.notes} onChange={(e) => setRej({ ...rej, notes: e.target.value })} /></Field>
+            <p className="text-xs text-slate-500">A redraw request is created on the same order for the phlebotomist and front desk.</p>
+            <div className="flex gap-2"><button className="px-3 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-semibold" onClick={doReject}><Ban className="inline w-3.5 h-3.5 mr-1" />Reject and request redraw</button><button className={ghostCls} onClick={() => { setRejecting(null); setTab('accession'); }}>Cancel</button></div></>)}
+        </div>
+      )}
+
+      {tab === 'worklist' && work && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+          <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Urgency</th><th className="py-2 px-3">Barcode</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Tests</th><th className="py-2 px-3">Elapsed / target</th><th className="py-2 px-3">State</th><th className="py-2 px-3">Action</th></tr></thead>
+            <tbody className="divide-y">{work.rows.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-slate-400">Nothing on the bench.</td></tr>}
+              {work.rows.map((r) => (<tr key={r.specimen_id}><td className="py-2 px-3 font-bold">{r.priority}</td><td className="py-2 px-3 font-mono">{r.barcode}</td><td className="py-2 px-3">{r.patient} <span className="text-slate-400">{r.age}/{r.sex}</span></td><td className="py-2 px-3">{r.profiles.join(', ')}</td>
+                <td className={`py-2 px-3 ${r.overdue ? 'text-rose-700 font-bold' : ''}`}>{r.elapsed_minutes} / {r.target_minutes} min</td><td className="py-2 px-3">{r.state}</td>
+                <td className="py-2 px-3 flex gap-2"><button className={btnCls} onClick={() => openEntry(r)}>Enter results</button><button className={ghostCls} onClick={async () => { const l = await lookupSpecimen(r.barcode); if (l.success) { setRejecting(l.data); setRej({ reason_code: 'HEMOLYZED', notes: '' }); setTab('reject'); } }}>Reject</button></td></tr>))}</tbody></table>
+        </div>
+      )}
+
+      {tab === 'entry' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
+          {!active ? <div className="text-xs text-slate-500">Pick a tube from the Worklist.</div> : (<>
+            <h3 className="font-bold text-base">Results for {active.barcode}</h3>
+            <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Analyte</th><th className="py-2 px-3">Value</th><th className="py-2 px-3">Unit</th><th className="py-2 px-3">Reference</th><th className="py-2 px-3">Flags</th><th className="py-2 px-3">Save</th></tr></thead>
+              <tbody className="divide-y">{(active.results || []).map((r) => (
+                <tr key={r.id} className={r.is_critical_high || r.is_critical_low ? 'bg-rose-50' : ''}><td className="py-2 px-3 font-bold">{r.analyte_name}</td>
+                  <td className="py-2 px-3"><input aria-label={`Value for ${r.analyte_name}`} className={inputCls + ' w-28'} disabled={!!r.verified_at} value={values[r.id] ?? r.measured_value ?? ''} onChange={(e) => setValues({ ...values, [r.id]: e.target.value })} /></td>
+                  <td className="py-2 px-3">{r.unit}</td><td className="py-2 px-3 font-mono">{r.reference_range_display || '-'}</td>
+                  <td className="py-2 px-3">{r.is_critical_high || r.is_critical_low ? <b className="text-rose-700">CRITICAL</b> : r.is_abnormal ? <b className="text-amber-700">Abnormal</b> : ''} {r.delta_flag && <span className="text-amber-700">Delta (prev {r.delta_previous_value})</span>}</td>
+                  <td className="py-2 px-3">{deltas[r.id] ? (<div className="space-y-1"><div className="text-amber-700">{deltas[r.id]}</div><button className={ghostCls} onClick={() => saveValue(r, true)}>Confirm sample identity and save</button></div>) : <button className={btnCls} disabled={r.verified_at || (values[r.id] ?? '') === ''} onClick={() => saveValue(r)}><Save className="w-3.5 h-3.5" /> Save</button>}</td></tr>))}</tbody></table>
+            <div className="flex gap-2"><button className={btnCls} onClick={sendToPathologist}>Send order to pathologist</button></div>
+          </>)}
+        </div>
+      )}
+
+      {tab === 'qc' && (
+        <div className="space-y-4">
+          <form onSubmit={saveQc} className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <Field label="Analyte"><select required className={inputCls} value={qcForm.analyte} onChange={(e) => setQcForm({ ...qcForm, analyte: e.target.value })}><option value="">Select</option>{analytes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+            <Field label="Measured value"><input required type="number" step="any" className={inputCls} value={qcForm.measured_value} onChange={(e) => setQcForm({ ...qcForm, measured_value: e.target.value })} /></Field>
+            <Field label="Target mean (first run)"><input type="number" step="any" className={inputCls} value={qcForm.target_mean} onChange={(e) => setQcForm({ ...qcForm, target_mean: e.target.value })} /></Field>
+            <Field label="Standard deviation (first run)"><input type="number" step="any" className={inputCls} value={qcForm.standard_deviation} onChange={(e) => setQcForm({ ...qcForm, standard_deviation: e.target.value })} /></Field>
+            <Field label="Control lot"><input className={inputCls} value={qcForm.control_lot_number} onChange={(e) => setQcForm({ ...qcForm, control_lot_number: e.target.value })} /></Field>
+            <button className={btnCls}><Save className="w-3.5 h-3.5" /> Evaluate and save run</button>
+          </form>
+          {lastQc && !lastQc.is_in_control && !lastQc.corrective_action && <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs font-semibold text-rose-900">QC locked: {lastQc.analyte_name} run rejected ({lastQc.westgard_rule_evaluation}). Record the corrective action below.</div>}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6"><table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Time</th><th className="py-2 px-3">Analyte</th><th className="py-2 px-3">Value</th><th className="py-2 px-3">z</th><th className="py-2 px-3">Rule</th><th className="py-2 px-3">Status</th><th className="py-2 px-3">Corrective action</th></tr></thead>
+            <tbody className="divide-y">{qc.map((r) => (<tr key={r.id}><td className="py-2 px-3">{fmt(r.created_at)}</td><td className="py-2 px-3">{r.analyte_name}</td><td className="py-2 px-3 font-mono">{r.measured_value}</td><td className="py-2 px-3 font-mono">{r.z_score}</td><td className="py-2 px-3">{r.westgard_rule_evaluation}</td>
+              <td className={`py-2 px-3 font-bold ${r.is_in_control ? 'text-emerald-700' : 'text-rose-700'}`}>{r.is_in_control ? 'In control' : 'Rejected'}</td>
+              <td className="py-2 px-3">{r.is_in_control ? '-' : r.corrective_action ? r.corrective_action : (<div className="flex gap-2"><input aria-label="Corrective action" className={inputCls} value={fix[r.id] || ''} onChange={(e) => setFix({ ...fix, [r.id]: e.target.value })} /><button className={btnCls} onClick={() => saveFix(r)}>Log</button></div>)}</td></tr>))}</tbody></table></div>
+        </div>
+      )}
+
+      {tab === 'critical' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
+          <h3 className="font-bold text-base">Critical values awaiting notification ({crit.length})</h3>
+          <p className="text-xs text-slate-500">Telephone or in-person notification needs read-back confirmation within 30 minutes of measurement.</p>
+          <table className="w-full text-left text-xs"><tbody className="divide-y">{crit.length === 0 && <tr><td className="py-4 text-center text-slate-400">No open critical values.</td></tr>}
+            {crit.map((r) => { const f = critForm[r.id] || {}; return (
+              <tr key={r.id}><td className="py-2 px-3 font-bold text-rose-700">{r.analyte_name}: {r.measured_value} {r.unit}</td>
+                <td className="py-2 px-3"><input aria-label="Recipient" placeholder="Recipient (blank uses referring doctor)" className={inputCls} value={f.recipient_name || ''} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, recipient_name: e.target.value } })} /></td>
+                <td className="py-2 px-3"><select aria-label="Method" className={inputCls} value={f.method || 'PHONE'} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, method: e.target.value } })}><option value="PHONE">Telephone</option><option value="IN_PERSON">In person</option><option value="EMAIL">Email</option></select></td>
+                <td className="py-2 px-3"><label className="flex items-center gap-1"><input type="checkbox" checked={!!f.read_back} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, read_back: e.target.checked } })} /> Read back confirmed</label></td>
+                <td className="py-2 px-3"><button className={btnCls} onClick={() => notify(r)}>Record notification</button></td></tr>); })}</tbody></table>
         </div>
       )}
     </div>
