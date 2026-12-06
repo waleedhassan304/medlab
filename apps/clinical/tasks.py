@@ -35,55 +35,12 @@ def generate_patient_report_pdf(order_id: int):
 
 @shared_task
 def calculate_doctor_commission_task(order_id: int):
-    """
-    Asynchronous task calculating referral commission upon payment confirmation.
-    Evaluates configured commission rules (Percentage vs Flat-fee) and posts to ledger.
-    """
-    try:
-        order = DiagnosticOrder.objects.get(id=order_id)
-        if not order.referring_doctor:
-            return {"status": "SKIPPED", "reason": "No referring doctor attached"}
+    """Kept for queued jobs. The rules live in apps/finance/commission.py."""
+    from apps.finance.commission import accrue_commission
+    order = DiagnosticOrder.objects.filter(id=order_id).first()
+    entry = accrue_commission(order) if order else None
+    return {"status": "SUCCESS" if entry else "SKIPPED", "order_id": order_id}
 
-        invoice = getattr(order, 'invoice', None)
-        if not invoice or not invoice.is_fully_paid:
-            return {"status": "PENDING", "reason": "Invoice unpaid"}
-
-        rule = DoctorCommissionRule.objects.filter(doctor=order.referring_doctor, is_active=True).first()
-        if not rule:
-            return {"status": "SKIPPED", "reason": "No active commission rule"}
-
-        commission_earned = Decimal("0.00")
-        billed_amount = invoice.net_amount
-
-        # Check minimum invoice threshold
-        if billed_amount < rule.minimum_invoice_threshold:
-            commission_earned = Decimal("0.00")
-        elif rule.rule_type == CommissionRuleType.PERCENTAGE:
-            commission_earned = (billed_amount * rule.percentage_rate) / Decimal("100.00")
-        elif rule.rule_type == CommissionRuleType.FLAT_FEE:
-            profile_count = order.profiles.count() or 1
-            commission_earned = rule.flat_fee_per_profile * Decimal(profile_count)
-
-        entry, created = DoctorCommissionEntry.objects.update_or_create(
-            doctor=order.referring_doctor,
-            order=order,
-            defaults={
-                "invoice": invoice,
-                "billed_amount": billed_amount,
-                "commission_earned": round(commission_earned, 2),
-                "is_settled": False
-            }
-        )
-
-        return {
-            "status": "SUCCESS",
-            "doctor": order.referring_doctor.username,
-            "order": order.order_number,
-            "commission_earned": str(entry.commission_earned)
-        }
-    except Exception as e:
-        print(f"==> Error computing doctor commission: {str(e)}")
-        return {"status": "FAILED", "error": str(e)}
 
 @shared_task
 def send_email_order_confirmation_task(order_id: int):
