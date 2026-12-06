@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 ﻿import FrontDeskDesk from './FrontDeskDesk';
 import React, { useState, useEffect } from 'react';
 import { 
@@ -13,6 +14,9 @@ import {
 
 export default function FrontDeskWorkstation() {
   const [activeTab, setActiveTab] = useState('pos'); // 'pos' or 'register' or 'history' or 'queue'
+  const hosted = useSideNav('main', [{ id: 'pos', label: 'Patient Intake & POS', Icon: CreditCard }, { id: 'register', label: 'Register New Patient', Icon: UserPlus },
+    { id: 'history', label: 'Patient Records & History', Icon: FileText }, { id: 'queue', label: 'Desk Operations', Icon: Clock }], activeTab,
+    (id) => { setActiveTab(id); if (id === 'history' && selectedPatient && !patientHistory) handleLoadPatientHistory(selectedPatient); });
   
   // Patient Search & Selection State
   const [searchQuery, setSearchQuery] = useState('');
@@ -476,7 +480,7 @@ export default function FrontDeskWorkstation() {
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+        <div className={hosted ? 'hidden' : "flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200"}>
           <button 
             onClick={() => setActiveTab('pos')}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
