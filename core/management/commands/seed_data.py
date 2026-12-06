@@ -379,8 +379,8 @@ class Command(BaseCommand):
         self.stdout.write("==> Step 8: Creating Shift Rotations & Attendance Records...")
         today = datetime.date.today()
         roster_tech, _ = ShiftRoster.objects.get_or_create(
-            staff_member=technician, branch=b_main, department=d_hem, date=today,
-            defaults={"shift_type": ShiftType.MORNING, "bench_name": "Hematology Sysmex K-02"}
+            staff_member=technician, branch=b_main, department=d_hem, date=today, shift_type=ShiftType.MORNING,
+            defaults={"bench_name": "Hematology Sysmex K-02"}
         )
         ShiftAttendance.objects.get_or_create(
             roster=roster_tech,
@@ -480,6 +480,13 @@ class Command(BaseCommand):
             if not ReferenceInterval.objects.filter(analyte=an).exists():
                 ReferenceInterval.objects.create(analyte=an, gender="ALL", age_min_years=0, age_max_years=120, normal_low=lo, normal_high=hi, critical_low=crit_lo, critical_high=crit_hi)
 
+        self.stdout.write("==> Step 14: all-day demo rosters for today so new orders have people on shift (phase 31)...")
+        dept = Department.objects.order_by('id').first()
+        for uname in ("phlebotomist", "technician", "pathologist"):
+            u = User.objects.filter(username=uname).first()
+            if u and u.assigned_branch_id and dept:
+                ShiftRoster.objects.get_or_create(staff_member=u, branch=u.assigned_branch, department=dept, date=timezone.localdate(),
+                                                  shift_type=ShiftType.CUSTOM, defaults={"bench_name": "Demo all-day cover"})
         self.stdout.write(self.style.SUCCESS(
             "\n=====================================================================================\n"
             "==> SUCCESS: Lahore Main Hub Fully Seeded!\n"
