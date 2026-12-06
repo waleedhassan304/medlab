@@ -25,7 +25,7 @@ from core.serializers import (
     DoctorCommissionRuleSerializer, AuditLogSerializer
 )
 from apps.catalog.models import ReferenceInterval
-from apps.finance.models import DoctorCommissionRule
+from apps.finance.models import DoctorCommissionRule, Expense, AgentCommissionEntry, CommissionAgent
 from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
 from apps.clinical import result_rules
@@ -698,6 +698,10 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             if card_paid > 0:
                 Payment.objects.create(invoice=inv, amount=card_paid, payment_method=PaymentMethod.CARD)
 
+            agent = CommissionAgent.objects.filter(pk=data.get('agent_id'), is_active=True).first() if data.get('agent_id') else None
+            if agent:
+                order.agent = agent
+                order.save(update_fields=['agent'])
             assigned = assign_order(order)
             # Commission accrues when the report is released and the invoice is paid (apps/finance/commission.py)
             token_number = f"P-{(order_count % 100) + 1:03d}"
@@ -919,6 +923,11 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     action_roles = {'collect': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']}
     branch_field = 'branch'
     patient_field = 'patient__user_account'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        number = self.request.query_params.get('invoice_number')
+        return qs.filter(invoice_number=number) if number else qs
 
     @action(detail=True, methods=['post'])
     def collect(self, request, pk=None):
@@ -1290,11 +1299,15 @@ class ConsolidatedPnLView(APIView):
     def get(self, request):
         inv = Invoice.objects.all()
         com = DoctorCommissionEntry.objects.all()
+        exp = Expense.objects.all()
+        agt = AgentCommissionEntry.objects.all()
         d_from, d_to = request.query_params.get('from'), request.query_params.get('to')
         if d_from:
             inv, com = inv.filter(created_at__date__gte=d_from), com.filter(created_at__date__gte=d_from)
+            exp, agt = exp.filter(spent_on__gte=d_from), agt.filter(created_at__date__gte=d_from)
         if d_to:
             inv, com = inv.filter(created_at__date__lte=d_to), com.filter(created_at__date__lte=d_to)
+            exp, agt = exp.filter(spent_on__lte=d_to), agt.filter(created_at__date__lte=d_to)
         zero = Decimal('0.00')
         rows = []
         for b in Branch.objects.filter(is_active=True).order_by('code'):
@@ -1303,13 +1316,16 @@ class ConsolidatedPnLView(APIView):
                 paid=models.Sum('paid_amount'), dues=models.Sum('dues_amount'))
             c = com.filter(invoice__branch=b).aggregate(c=models.Sum('commission_earned'))['c'] or zero
             net = i['net'] or zero
+            ex = exp.filter(branch=b).aggregate(s=models.Sum('amount'))['s'] or zero
+            ag = agt.filter(order__branch=b).aggregate(s=models.Sum('commission_earned'))['s'] or zero
             rows.append({
                 'branch_id': b.id, 'branch_code': b.code, 'branch_name': b.name,
                 'gross': float(i['gross'] or zero), 'discounts': float(i['disc'] or zero),
                 'net_billed': float(net), 'collected': float(i['paid'] or zero), 'dues': float(i['dues'] or zero),
-                'commission': float(c), 'operating_margin': float(net - c),
+                'commission': float(c), 'agent_commission': float(ag), 'expenses': float(ex),
+                'operating_margin': float(net - c - ag), 'net_profit': float(net - c - ag - ex),
             })
-        totals = {k: round(sum(r[k] for r in rows), 2) for k in ('gross', 'discounts', 'net_billed', 'collected', 'dues', 'commission', 'operating_margin')}
+        totals = {k: round(sum(r[k] for r in rows), 2) for k in ('gross', 'discounts', 'net_billed', 'collected', 'dues', 'commission', 'agent_commission', 'expenses', 'operating_margin', 'net_profit')}
         return Response({'from': d_from, 'to': d_to, 'branches': rows, 'totals': totals})
 
 
