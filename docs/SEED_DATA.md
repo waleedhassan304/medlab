@@ -156,3 +156,10 @@ To re-seed or refresh the database at any time, execute inside the container:
 docker compose exec web python manage.py seed_data
 ```
 
+
+
+## Step 10 (Phase 20): Lab Admin sample data
+`python manage.py seed_data` (core command) also creates, idempotently via `get_or_create`:
+- 5 inventory lots at `LHR-HUB-01`: two below reorder level (Sysmex Lyse Reagent, Troponin I Reagent Pack), one expiring in 25 days, two cold-chain.
+- Order `ORD-SEED-DUES` with invoice `INV-SEED-DUES`: net PKR 2,500, paid 1,000, dues 1,500, so the dues ledger (page 12) has a row.
+Note: `apps/accounts/management/commands/seed_data.py` is an older duplicate command. `core` is listed first in `INSTALLED_APPS`, so `core`'s command is the one that runs. Only `core`'s file gets new steps.
