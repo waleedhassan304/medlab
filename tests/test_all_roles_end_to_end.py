@@ -1,3 +1,6 @@
+# NOTE: this older script does not call the running API, so its OK messages do not prove behaviour.
+# Use tests/e2e_lifecycle.py (live API) and tests/ui (browser) instead. See docs/RUNBOOK.md.
+print('[WARNING] legacy check: no API calls are made, see docs/RUNBOOK.md')
 """
 MedLab LIMS — Master Comprehensive 10-Role End-to-End Workflow Verification Test
 Tests all operational roles, business logic invariants, RBAC permissions, and API flows
