@@ -10,6 +10,7 @@ from core.views import (
     AuthLoginView, AuthLogoutView, AuthMeView, ReferenceIntervalViewSet,
     DoctorCommissionRuleViewSet, AuditLogViewSet, ConsolidatedPnLView, HL7MessagesView
 )
+from core.views_bench import MyShiftView, ClockInView, ClockOutView, WorklistView, BenchDashboardView
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
     TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
@@ -43,6 +44,11 @@ urlpatterns = [
     path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/bench/shift/', MyShiftView.as_view()),
+    path('api/bench/clock-in/', ClockInView.as_view()),
+    path('api/bench/clock-out/', ClockOutView.as_view()),
+    path('api/bench/worklist/', WorklistView.as_view()),
+    path('api/bench/dashboard/', BenchDashboardView.as_view()),
     path('api/branch-dashboard/', BranchDashboardView.as_view()),
     path('api/reports/technician-activity/', TechnicianActivityView.as_view()),
     path('api/finance/reconciliation/', ReconciliationView.as_view()),
