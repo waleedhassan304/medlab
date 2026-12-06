@@ -1,4 +1,4 @@
-﻿from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status
 from apps.accounts.permissions import RoleAccess, BranchScopedMixin, ALL_STAFF, BENCH, is_super
 from apps.compliance.audit import log_action
 from rest_framework.response import Response
@@ -355,7 +355,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ALL_STAFF + ['REFERRING_DOCTOR', 'PATIENT']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'PATHOLOGIST', 'REFERRING_DOCTOR']
-    action_roles = {'verify_order': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'], 'sign_report': ['SUPER_ADMIN', 'PATHOLOGIST'], 'create_order_with_billing': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'REFERRING_DOCTOR']}
+    action_roles = {'verify_order': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'], 'sign_report': ['SUPER_ADMIN', 'PATHOLOGIST'], 'narrative': ['SUPER_ADMIN', 'PATHOLOGIST'], 'create_order_with_billing': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'REFERRING_DOCTOR']}
     branch_field = 'branch'
     doctor_field = 'referring_doctor'
     patient_field = 'patient__user_account'
@@ -381,21 +381,13 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         critical_results = Result.objects.filter(specimen__order=order, is_critical_high=True) | Result.objects.filter(specimen__order=order, is_critical_low=True)
         if critical_results.exists():
             first_crit = critical_results.first()
-            from apps.clinical.email_service import send_critical_value_alert_email
-            physician_email = order.referring_doctor.email if order.referring_doctor else "doctor@medlab.pk"
-            send_critical_value_alert_email(
-                physician_email=physician_email,
-                physician_name=order.referring_doctor.get_full_name() if order.referring_doctor else "Attending Physician",
-                patient_name=order.patient.full_name,
-                mrn=order.patient.mr_number,
-                analyte_name=first_crit.analyte.name,
-                measured_value=first_crit.measured_value,
-                reference_range=first_crit.reference_range_display or "Normal",
-                order_number=order.order_number
-            )
+            from apps.clinical.email_service import SMTPEmailService
+            try:
+                SMTPEmailService.send_critical_value_alert_email(order, first_crit.analyte.name, first_crit.measured_value, first_crit.reference_range_display or "Normal")
+            except Exception:
+                pass
 
         try:
-            generate_patient_report_pdf.delay(order.id)
             calculate_doctor_commission_task.delay(order.id)
         except Exception:
             pass
@@ -403,30 +395,71 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def sign_report(self, request, pk=None):
+        """Page 50: re-authenticate with the account password, then sign and release.
+        Blocked when a critical value was never notified (unless a reason is given) or a QC lock is open."""
         order = self.get_object()
-        pin = request.data.get('pin', '')
-        if pin != '1234' and len(pin) < 4:
-            return Response({"status": "ERROR", "message": "Invalid 4-digit Pathologist Signature PIN"}, status=status.HTTP_400_BAD_REQUEST)
-        
-        order.status = OrderStatus.DELIVERED
-        order.save()
-        log_action(request, 'order.sign', order, {'order_number': order.order_number})
+        if order.status != OrderStatus.VERIFIED:
+            return Response({"error": f"Order is {order.status}. Only verified orders can be signed."}, status=status.HTTP_409_CONFLICT)
+        if not request.user.check_password(str(request.data.get('password', ''))):
+            log_action(request, 'order.sign_denied', order, {'reason': 'bad_password'})
+            return Response({"error": "Password confirmation failed."}, status=status.HTTP_403_FORBIDDEN)
+        results = Result.objects.filter(specimen__order=order)
+        crit_open = results.filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True)
+        reason = str(request.data.get('release_with_pending_reason', '')).strip()
+        if crit_open.exists() and len(reason) < 10:
+            return Response({"error": "A critical value has no notification record. Notify first, or give a reason (10+ characters) to release with it pending.", "code": "CRITICAL_NOT_NOTIFIED"}, status=status.HTTP_409_CONFLICT)
+        since = timezone.now() - datetime.timedelta(hours=24)
+        locked = QualityControlRun.objects.filter(analyte__in=results.values('analyte'), is_in_control=False, created_at__gte=since).filter(
+            models.Q(corrective_action__isnull=True) | models.Q(corrective_action=''))
+        if locked.exists():
+            return Response({"error": "A QC reject without corrective action covers one of these analytes.", "code": "QC_LOCK"}, status=status.HTTP_409_CONFLICT)
+        now = timezone.now()
+        with transaction.atomic():
+            results.update(verified_by=request.user, verified_at=now)
+            order.status = OrderStatus.DELIVERED
+            order.save(update_fields=['status'])
+            log_action(request, 'order.sign', order, {'order_number': order.order_number, 'released_with_pending_critical': bool(crit_open.exists()), 'reason': reason[:200]})
 
-        # Dispatch verified report PDF via SMTP
-        from apps.clinical.email_service import send_verified_report_email
-        if order.patient.email:
-            send_verified_report_email(
-                patient_email=order.patient.email,
-                patient_name=order.patient.full_name,
-                order_number=order.order_number,
-                pdf_path=None
-            )
+        # Build the signed PDF and email it through the existing task (SMTP only, no SMS)
+        try:
+            generate_patient_report_pdf.delay(order.id)
+        except Exception:  # broker down must not undo a legal signature
+            pass
 
         return Response({
             "status": "SUCCESS",
-            "message": f"Cryptographic digital signature stamped for {order.order_number}. Report published to Patient Vault.",
-            "authenticity_code": "MED-7K9A-3M2W"
+            "message": f"Report {order.order_number} signed by {request.user.get_full_name() or request.user.username} and released."
         })
+
+    @action(detail=True, methods=['post'])
+    def narrative(self, request, pk=None):
+        """Page 51: pathologist comment printed on the report. Allowed until the report is signed."""
+        order = self.get_object()
+        if order.status != OrderStatus.VERIFIED:
+            return Response({"error": "Narrative can be edited only while the order is awaiting signature."}, status=status.HTTP_409_CONFLICT)
+        text = str(request.data.get('text', '')).strip()
+        if len(text) > 5000:
+            return Response({"error": "Narrative is limited to 5000 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        order.narrative_report = text
+        order.save(update_fields=['narrative_report'])
+        log_action(request, 'order.narrative', order, {'length': len(text)})
+        return Response({"status": "SUCCESS"})
+
+    @action(detail=True, methods=['get'])
+    def report_pdf(self, request, pk=None):
+        """Download the report PDF. Doctors and patients get released reports only."""
+        from django.http import HttpResponse
+        from core.views_clinician import report_pdf_bytes
+        order = self.get_object()
+        released = order.status == OrderStatus.DELIVERED
+        if request.user.role in ('REFERRING_DOCTOR', 'PATIENT') and not released:
+            return Response({"error": "Report is not released yet."}, status=status.HTTP_409_CONFLICT)
+        if order.status not in (OrderStatus.VERIFIED, OrderStatus.DELIVERED):
+            return Response({"error": "No report yet for this order."}, status=status.HTTP_409_CONFLICT)
+        resp = HttpResponse(report_pdf_bytes(order), content_type='application/pdf')
+        resp['Content-Disposition'] = f'inline; filename="{order.order_number}.pdf"'
+        log_action(request, 'report.view', order)
+        return resp
 
     @action(detail=False, methods=['post'])
     def create_order_with_billing(self, request):
@@ -478,6 +511,9 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             # 2. Resolve Referring Doctor
             doctor = None
             doctor_id = data.get('doctor_id')
+            if request.user.role == 'REFERRING_DOCTOR':
+                data = {**data, 'doctor_id': request.user.id}
+                doctor_id = request.user.id
             doctor_name = data.get('doctor_name', 'Self Referred')
             if doctor_id:
                 doctor = User.objects.filter(id=doctor_id).first()
@@ -557,7 +593,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
             bill_discount = Decimal(str(data.get('discount_amount', 0)))
             total_discount = line_discounts_total if line_discounts_total > 0 else bill_discount
-            final_total_amount = Decimal(str(data.get('total_amount'))) if data.get('total_amount') is not None else gross_total
+            final_total_amount = gross_total  # never trust a client supplied total
             final_net_payable = max(Decimal("0.00"), final_total_amount - total_discount)
 
             # 4. Create Diagnostic Order
@@ -802,6 +838,27 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         res.save()
         log_action(request, 'result.enter', res, {'critical': res.is_critical_high or res.is_critical_low, 'delta_failed': res.delta_flag})
         return Response({**ResultSerializer(res).data, "delta": delta})
+
+    @action(detail=False, methods=['get'])
+    def trend(self, request):
+        """Pages 40 and 50: cumulative values of one analyte for one patient, with a simple drift flag."""
+        pid, aid = request.query_params.get('patient'), request.query_params.get('analyte')
+        if not (pid and aid):
+            return Response({"error": "patient and analyte are required."}, status=status.HTTP_400_BAD_REQUEST)
+        rows = list(self.get_queryset().filter(specimen__order__patient_id=pid, analyte_id=aid, numeric_value__isnull=False).select_related('analyte').order_by('created_at'))
+        points = [{'date': r.created_at, 'value': float(r.numeric_value), 'abnormal': r.is_abnormal} for r in rows]
+        drift = None
+        if len(rows) >= 3 and rows[0].analyte.delta_check_threshold is not None:
+            days = [(r.created_at - rows[0].created_at).total_seconds() / 86400 for r in rows]
+            vals = [float(r.numeric_value) for r in rows]
+            n, mx, my = len(rows), sum(days) / len(rows), sum(vals) / len(rows)
+            den = sum((d - mx) ** 2 for d in days)
+            if den:
+                slope = sum((d - mx) * (v - my) for d, v in zip(days, vals)) / den
+                change = slope * (days[-1] - days[0])
+                if abs(change) > float(rows[0].analyte.delta_check_threshold):
+                    drift = 'Upward drift' if change > 0 else 'Downward drift'
+        return Response({'analyte': rows[0].analyte.name if rows else None, 'points': points, 'drift': drift})
 
     @action(detail=False, methods=['get'])
     def critical(self, request):
