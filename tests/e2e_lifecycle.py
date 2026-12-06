@@ -54,6 +54,8 @@ def main():
     order = recep.post(f'{BASE}/api/orders/create_order_with_billing/', json={'patient_id': pid, 'profile_ids': [prof['id']], 'doctor_id': doc_id, 'cash_paid': prof['standard_price']})
     check('front desk creates a paid order', order.status_code == 201, order.text[:200])
     onum = order.json()['order_number']
+    asg = order.json().get('assigned', {})
+    check('order shows phlebotomist, technician and pathologist on shift', all(asg.get(k) for k in ('phlebotomist', 'technician', 'pathologist')), asg)
     detail = next(o for o in results_of(recep.get(f'{BASE}/api/orders/?patient={pid}')) if o['order_number'] == onum)
     oid = detail['id']
     check('invoice is fully paid', detail['invoice']['is_fully_paid'], detail['invoice'])
