@@ -5,19 +5,41 @@ from apps.catalog.models import Department, Profile, Analyte, ReferenceInterval
 from apps.clinical.models import Patient, DiagnosticOrder, Specimen, Result
 from apps.finance.models import Invoice, Payment, DoctorCommissionRule, DoctorCommissionEntry
 from apps.shifts.models import ShiftRoster, ShiftAttendance
-from apps.compliance.models import QualityControlRun, AdverseIncident
+from apps.compliance.models import QualityControlRun, AdverseIncident, AuditLog
+from django.utils import timezone
 
 User = get_user_model()
 
 class UserSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, required=False, min_length=8)
+    branch_name = serializers.CharField(source='assigned_branch.name', read_only=True, default=None)
+
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'employee_id', 'council_registration_number', 'phone_number', 'assigned_branch']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'employee_id', 'council_registration_number', 'phone_number', 'assigned_branch', 'branch_name', 'is_active', 'password']
+
+    def create(self, validated_data):
+        password = validated_data.pop('password', None)
+        user = User(**validated_data)
+        user.set_password(password) if password else user.set_unusable_password()
+        user.save()
+        return user
+
+    def update(self, instance, validated_data):
+        validated_data.pop('password', None)
+        return super().update(instance, validated_data)
 
 class BranchSerializer(serializers.ModelSerializer):
+    phc_days_left = serializers.SerializerMethodField()
+
     class Meta:
         model = Branch
         fields = '__all__'
+
+    def get_phc_days_left(self, obj):
+        if not obj.phc_license_expiry:
+            return None
+        return (obj.phc_license_expiry - timezone.localdate()).days
 
 class DepartmentSerializer(serializers.ModelSerializer):
     class Meta:
@@ -110,3 +132,29 @@ class AdverseIncidentSerializer(serializers.ModelSerializer):
         model = AdverseIncident
         fields = '__all__'
 
+
+
+class ReferenceIntervalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReferenceInterval
+        fields = '__all__'
+
+
+class DoctorCommissionRuleSerializer(serializers.ModelSerializer):
+    doctor_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DoctorCommissionRule
+        fields = '__all__'
+
+    def get_doctor_name(self, obj):
+        return obj.doctor.get_full_name() or obj.doctor.username
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    actor_username = serializers.CharField(source='actor.username', read_only=True, default='')
+
+    class Meta:
+        model = AuditLog
+        fields = ['id', 'created_at', 'actor', 'actor_username', 'actor_role', 'action', 'entity_type', 'entity_id', 'detail', 'branch']
+        read_only_fields = fields
