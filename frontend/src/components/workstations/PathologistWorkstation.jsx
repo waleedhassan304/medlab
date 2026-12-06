@@ -64,10 +64,10 @@ export default function PathologistWorkstation() {
       {tab === 'queue' && queue && (
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-4"><Card label="Critical holds" value={queue.counts.CRITICAL_HOLD} tone={queue.counts.CRITICAL_HOLD ? 'text-rose-700' : undefined} /><Card label="Delta flagged" value={queue.counts.DELTA} /><Card label="Routine" value={queue.counts.ROUTINE} /></div>
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6"><table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Category</th><th className="py-2 px-3">Priority</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Tests</th><th className="py-2 px-3">Open</th></tr></thead>
-            <tbody className="divide-y">{queue.rows.length === 0 && <tr><td colSpan={5} className="py-4 text-center text-slate-400">Nothing waiting for signature.</td></tr>}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6"><table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Category</th><th className="py-2 px-3">Priority</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Tests</th><th className="py-2 px-3">Assigned</th><th className="py-2 px-3">Open</th></tr></thead>
+            <tbody className="divide-y">{queue.rows.length === 0 && <tr><td colSpan={6} className="py-4 text-center text-slate-400">Nothing waiting for signature.</td></tr>}
               {queue.rows.map((r) => (<tr key={r.order_id}><td className="py-2 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${TONE[r.category]}`}>{r.category.replace('_', ' ')}</span></td><td className="py-2 px-3 font-bold">{r.priority}</td>
-                <td className="py-2 px-3">{r.patient} <span className="text-slate-400">{r.age}/{r.sex} {r.mr_number}</span></td><td className="py-2 px-3">{r.tests.join(', ')}</td><td className="py-2 px-3"><button className={btnCls} onClick={() => open(r)}>Review</button></td></tr>))}</tbody></table></div>
+                <td className="py-2 px-3">{r.patient} <span className="text-slate-400">{r.age}/{r.sex} {r.mr_number}</span></td><td className="py-2 px-3">{r.tests.join(', ')}</td><td className="py-2 px-3">{r.assigned_pathologist || 'Unassigned'}{r.mine && <b className="text-emerald-700"> (you)</b>}</td><td className="py-2 px-3"><button className={btnCls} onClick={() => open(r)}>Review</button></td></tr>))}</tbody></table></div>
         </div>)}
 
       {tab === 'review' && (
