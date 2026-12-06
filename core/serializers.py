@@ -17,7 +17,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'employee_id', 'council_registration_number', 'phone_number', 'assigned_branch', 'branch_name', 'is_active', 'password']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'employee_id', 'council_registration_number', 'bank_account_title', 'bank_iban', 'phone_number', 'assigned_branch', 'branch_name', 'is_active', 'password']
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)
