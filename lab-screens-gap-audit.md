@@ -99,7 +99,7 @@ Page | Role | Status | Evidence | Phase
 59 Offline and maintenance | Universal | Built (phase 25, API-tested; biometric, kiosk PIN and SMS out of scope) | see Phase 25 log | done
 60 Public QR verify | Public | Built (phase 25, API-tested; biometric, kiosk PIN and SMS out of scope) | see Phase 25 log | done
 
-Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 25: pages 55 and 57 to 60 built. After Phase 24: pages 44 to 48, 53 and 54 built. After Phase 23: pages 38 to 43 and 49 to 52 built. After Phase 22: pages 28 and 33 to 37 built under the no gateway and no SMS rule. After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
+Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 26 all 60 pages are Built and a browser pass (navigation only) found no errors. After Phase 25: pages 55 and 57 to 60 built. After Phase 24: pages 44 to 48, 53 and 54 built. After Phase 23: pages 38 to 43 and 49 to 52 built. After Phase 22: pages 28 and 33 to 37 built under the no gateway and no SMS rule. After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
 
 ## Planned schema (confirmed against audit)
 All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
