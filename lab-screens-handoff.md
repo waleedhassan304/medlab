@@ -36,7 +36,7 @@ Missing API surfaces seen in `core/urls.py`: audit log, inventory, B2B clients/i
 ## Phase plan
 Phase | Scope | Status
 ---|---|---
-18 | Click-level audit of all 60 pages per role with a Playwright or vitest smoke script, produce `lab-screens-gap-audit.md` | Not started
+18 | Click-level audit of all 60 pages per role with a Playwright or vitest smoke script, produce `lab-screens-gap-audit.md` | Done (static + API, no browser pass), see `lab-screens-gap-audit.md`
 19 | Super Admin: RBAC users, commission rules, audit log, branches, HL7 hub, P&L (pages 1-7, 56) | Not started
 20 | Lab Admin: shifts, reconciliation, dues, payouts, analytics, PHC, inventory, incidents (pages 8-18) | Not started
 21 | Technician: accessioning, rejection/redraw, QC entry, handover, critical notify (19-27) | Not started
@@ -61,4 +61,9 @@ Phase | Scope | Status
 - Untracked: `.kiro/`, `graphify-out/`. Modified: `.gitignore`. Not mine, do not stage.
 
 ## Phase log
-(append per phase: done, open, risky)
+### Phase 18 (audit)
+Done: `tests/audit_buttons.py`, `tests/audit_roles.py`, `docs/audit-buttons.md`, `docs/audit-role-matrix.md`, `lab-screens-gap-audit.md`, `docs/DB_SCHEMA.md`. Both scripts rerun with identical output; no `AUDIT-` rows left.
+Result: 16 pages Built, 33 Gap, 11 Missing. 21 dead buttons.
+Open: browser click-through not done. `GET /api/auth/me/` returns 400.
+Risky: ALL roles can read and write ALL endpoints (no DRF role permissions). Phase 19 must start with this before more features, since later phases add finance and audit data.
+Needs `pip install requests` in the venv for the audit script.
