@@ -29,7 +29,9 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 - `Invoice`: invoice_number (unique), order 1:1 DiagnosticOrder, patient FK, branch FK, cashier FK, gross_amount, discount_amount, discount_reason, net_amount, paid_amount, dues_amount, is_fully_paid, created_at
 - `Payment`: invoice FK, amount, payment_method, transaction_reference, created_at
 - `DoctorCommissionRule`: doctor FK, rule_type, percentage_rate, flat_fee_per_profile, minimum_invoice_threshold, is_active
-- `DoctorCommissionEntry`: doctor FK, order FK, invoice FK, billed_amount, commission_earned, is_settled, settlement_reference, created_at
+- `DoctorCommissionEntry`: doctor FK, order FK, invoice FK, billed_amount, commission_earned, is_settled, settlement_reference, payout_batch FK (null), created_at
+- `PayoutBatch`: reference (unique), created_by FK User, total_amount, entry_count, created_at. One bulk settlement run (page 14).
+- `DailyCashClose`: branch FK, business_date, expected_amount, counted_amount, variance, notes, closed_by FK User, closed_at. Unique (branch, business_date). Expected = that day's CASH payments for the branch.
 
 ### shifts
 - `ShiftRoster`: staff_member FK, branch FK, department FK, date (indexed), shift_type, bench_name, is_published
@@ -37,6 +39,7 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 
 ### compliance
 - `QualityControlRun`: analyte FK, control_lot_number, control_level, target_mean, standard_deviation, measured_value, z_score, westgard_rule_evaluation, is_in_control, technician FK, corrective_action, created_at
+- `InventoryItem`: branch FK, name, sku, lot_number, unit, quantity, reorder_level, expiry_date (null), requires_cold_chain, created_at. One row per lot, unique (branch, sku, lot_number).
 - `AuditLog` (insert only, `save()` on existing row and `delete()` raise): actor FK User (SET_NULL), actor_role, action (indexed), entity_type, entity_id, detail JSON (ids and field names only), branch FK, created_at (indexed)
 - `AdverseIncident`: incident_number (unique), branch FK, severity, title, description, immediate_action_taken, root_cause_analysis, capa_plan, reported_by FK, is_resolved, created_at
 
@@ -57,9 +60,6 @@ Nothing here exists yet. Each item is created in the phase named, and only if th
 
 Table or field | Phase | Page | Why it is needed
 ---|---|---|---
-`InventoryItem`: branch FK, name, sku, unit, quantity, reorder_level, expiry_date, requires_cold_chain | 20 | 17 | No stock data.
-`DailyCashClose`: branch FK, cashier FK, date, expected_amount, counted_amount, variance, closed_at. Unique on (branch, cashier, date). | 20 | 11, 37 | Reconciliation must be stored once closed.
-`PayoutBatch`: reference (unique), created_by FK, total_amount, status, created_at. Plus nullable `DoctorCommissionEntry.payout_batch` FK. | 20 | 14 | Bulk settlement needs a batch record. `settlement_reference` stays for single settles.
 `CriticalNotification`: result FK, notified_user FK, notified_by FK, method, read_back_confirmed, created_at | 21 | 27, 52 | Legal record of critical value calls.
 `DiagnosticOrder.narrative_report` (text, blank) | 23 | 51 | Narrative and histopathology text. One field, not a table.
 `HomeCollectionRequest`: patient FK, address, scheduled_slot, phlebotomist FK null, status, latitude, longitude, created_at | 24 | 45, 46, 53 | Home sampling booking and tracking.
@@ -68,3 +68,5 @@ Table or field | Phase | Page | Why it is needed
 `DiagnosticOrder.report_hash` (char 64, blank), set when signed | 25 | 60 | Public QR verification. Skipped if the code already stores a hash.
 
 Out of scope for new tables: rejection and redraw (use `Specimen.status` and `rejection_*`), shift handover (`ShiftAttendance.handover_notes`), PHC hub (`Branch.phc_*`), commission rules UI (`DoctorCommissionRule`), HL7 hub (no storage, logs only).
+
+Built in Phase 20: `InventoryItem`, `DailyCashClose`, `PayoutBatch` (+ `DoctorCommissionEntry.payout_batch`). Not built: refunds, petty cash, opening float, stock lots with FEFO, reminders and write-offs, evidence documents.
