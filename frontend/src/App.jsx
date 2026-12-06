@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { 
   Activity, Users, DollarSign, Clock, AlertTriangle, ShieldCheck, 
   FileText, CheckCircle2, ChevronRight, BarChart3, Search, Printer,
@@ -19,6 +19,7 @@ import PublicVerifyPortal from './components/workstations/PublicVerifyPortal';
 import UniversalAuthGateway from './components/workstations/UniversalAuthGateway';
 import SystemContingencyConsole from './components/workstations/SystemContingencyConsole';
 import SignInScreen from './components/auth/SignInScreen';
+import ResetPasswordScreen from './components/auth/ResetPasswordScreen';
 import { getStoredAuthUser, logoutUser } from './services/api';
 
 // Strict Role-Based Access Control (RBAC) Workstation Permission Matrix
@@ -34,7 +35,7 @@ const ROLE_WORKSTATION_MAP = {
     { id: 'doctor_portal', label: 'Referring Doctor Portal', icon: Stethoscope, color: 'text-blue-400', section: 'Portals' },
     { id: 'patient_portal', label: 'Patient Health Vault', icon: User, color: 'text-teal-300', section: 'Portals' },
     { id: 'public_verify', label: 'Page 60: QR Verify Portal', icon: QrCode, color: 'text-amber-300', section: 'Portals' },
-    { id: 'universal_auth', label: 'Page 57: Auth Gateway', icon: Lock, color: 'text-indigo-400', section: 'System' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
     { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'System' },
   ],
   LAB_ADMIN: [
@@ -124,6 +125,13 @@ export default function App() {
   };
 
   // If not authenticated, display the unified Sign In Screen
+  const verifyMatch = window.location.pathname.match(/^\/v\/([A-Za-z0-9-]+)/);
+  if (verifyMatch) {
+    return <PublicVerifyPortal initialCode={verifyMatch[1]} standalone />;
+  }
+  if (window.location.pathname === '/reset') {
+    return <ResetPasswordScreen />;
+  }
   if (!currentUser) {
     return <SignInScreen onLoginSuccess={handleLoginSuccess} />;
   }
@@ -226,7 +234,7 @@ export default function App() {
               {activeRole === 'phlebotomist' && 'Field Sample Collection & Cold-Chain (Pages 43-48)'}
               {activeRole === 'finance' && 'Corporate Finance, B2B Billing & WHT (Pages 49-54)'}
               {activeRole === 'public_verify' && 'Tamper-Proof Cryptographic QR Verification (Page 60)'}
-              {activeRole === 'universal_auth' && 'Universal Staff Authentication & Kiosk Gateway (Page 57)'}
+              {activeRole === 'universal_auth' && 'Account, Security & Preferences (Pages 57 and 58)'}
               {activeRole === 'contingency' && 'System Status, Offline Cache & Error Contingency Console (Page 59)'}
             </h1>
             <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
