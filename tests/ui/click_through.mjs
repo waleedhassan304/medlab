@@ -35,21 +35,30 @@ for (const user of USERS) {
   if (!loggedIn) problems.push('could not sign in');
 
   const label = async (b) => ((await b.innerText().catch(() => '')) || (await b.getAttribute('aria-label')) || '').trim().replace(/\s+/g, ' ');
-  const navLabels = [];
-  for (const b of await page.locator('aside button:visible, nav button:visible').all()) {
-    const t = await label(b);
-    if (t && !/sign out/i.test(t) && !navLabels.includes(t)) navLabels.push(t);
-  }
   const check = async (what) => {
     const text = (await page.locator('body').innerText().catch(() => '')).trim();
     if (text.length < 40) problems.push(`blank screen after "${what}"`);
     if (/permission to perform|Unable to reach the server|Forbidden/i.test(text)) problems.push(`error banner after "${what}"`);
   };
-  for (const nav of loggedIn ? navLabels : []) {
-    try { await page.locator('aside button:visible, nav button:visible').filter({ hasText: nav }).first().click({ timeout: 3000 }); } catch (e) { problems.push(`could not open "${nav}"`); continue; }
-    await page.waitForTimeout(600);
-    clicked.push(nav);
-    await check(nav);
+  const openMenu = async () => { await page.getByRole('button', { name: 'Account menu' }).click(); await page.waitForTimeout(150); };
+  const menuLabels = [];
+  if (loggedIn) {
+    await openMenu();
+    for (const b of await page.getByRole('menuitem').all()) {
+      const t = await label(b);
+      if (t && !/sign out/i.test(t)) menuLabels.push(t);
+    }
+    await page.keyboard.press('Escape');
+  }
+  const sideLabels = async () => {
+    const out = [];
+    for (const b of await page.locator('aside nav button:visible').all()) {
+      const t = await label(b);
+      if (t && !out.includes(t)) out.push(t);
+    }
+    return out;
+  };
+  const rounds = async (nav) => {
     const seen = new Set();
     for (let round = 0; round < 25; round++) {
       let target = null;
@@ -68,6 +77,26 @@ for (const user of USERS) {
       clicked.push(`${nav} > ${name}`);
       await check(`${nav} > ${name}`);
     }
+  };
+  for (const dest of loggedIn ? [null, ...menuLabels] : []) {
+    if (dest) {
+      try { await openMenu(); await page.getByRole('menuitem').filter({ hasText: dest }).first().click({ timeout: 3000 }); } catch (e) { problems.push(`could not open "${dest}" from the account menu: ${String(e.message).split("\n")[0].slice(0,120)}`); continue; }
+      await page.waitForTimeout(600);
+      clicked.push(dest);
+      await check(dest);
+    }
+    const done = new Set();
+    let sub;
+    while ((sub = (await sideLabels()).find((x) => !done.has(x)))) {
+      done.add(sub);
+      const nav = `${dest || 'home'} / ${sub}`;
+      try { await page.locator('aside nav button:visible').filter({ hasText: sub }).first().click({ timeout: 3000 }); } catch (e) { problems.push(`could not open "${nav}"`); continue; }
+      await page.waitForTimeout(600);
+      clicked.push(nav);
+      await check(nav);
+      await rounds(nav);
+    }
+    if (!done.size) await rounds(dest || 'home');
   }  await page.screenshot({ path: `${shots}/${user}.png` });
   if (process.env.UI_VERBOSE) console.log(user, JSON.stringify(clicked));
   report.push({ user, clicked: clicked.length, problems: [...new Set(problems)] });
