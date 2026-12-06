@@ -229,12 +229,13 @@ class ProfileView(APIView):
     """Page 43 and page 58: own profile fields and signature image. Role and branch cannot be changed here."""
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    EDITABLE = ('first_name', 'last_name', 'email', 'phone_number')
+    EDITABLE = ('first_name', 'last_name', 'email', 'phone_number', 'bank_account_title', 'bank_iban')
 
     @staticmethod
     def _data(u):
         return {'username': u.username, 'role': u.role, 'first_name': u.first_name, 'last_name': u.last_name, 'email': u.email,
                 'phone_number': u.phone_number or '', 'council_registration_number': u.council_registration_number or '',
+                'bank_account_title': u.bank_account_title, 'bank_iban': u.bank_iban,
                 'branch': u.assigned_branch.code if u.assigned_branch else None, 'has_signature': bool(u.digital_signature),
                 'mfa_enabled': bool(u.mfa_secret)}
 
@@ -245,7 +246,7 @@ class ProfileView(APIView):
         u = request.user
         for k in self.EDITABLE:
             if k in request.data:
-                setattr(u, k, str(request.data[k]).strip()[:150])
+                setattr(u, k, str(request.data[k]).strip().replace(' ', '')[:34] if k == 'bank_iban' else str(request.data[k]).strip()[:150])
         u.save(update_fields=[k for k in self.EDITABLE if k in request.data] or None)
         log_action(request, 'profile.update', u, {'fields': sorted(k for k in request.data if k in self.EDITABLE)})
         return Response(self._data(u))
