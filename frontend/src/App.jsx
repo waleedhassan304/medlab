@@ -21,6 +21,8 @@ import SystemContingencyConsole from './components/workstations/SystemContingenc
 import SignInScreen from './components/auth/SignInScreen';
 import ResetPasswordScreen from './components/auth/ResetPasswordScreen';
 import ServerStatusBadge from './components/ServerStatusBadge';
+import AccountMenu, { MENU_ONLY, MENU_TITLES } from './components/AccountMenu';
+import { SideNavProvider, SideNavList } from './components/SideNav';
 import { getStoredAuthUser, logoutUser, getBranches } from './services/api';
 
 // Strict Role-Based Access Control (RBAC) Workstation Permission Matrix
@@ -152,6 +154,7 @@ export default function App() {
   }
 
   return (
+    <SideNavProvider>
     <div className="flex h-screen bg-slate-50 font-sans text-slate-800 antialiased overflow-hidden">
       {/* Sidebar Navigation */}
       <aside className="w-64 bg-slate-900 text-slate-200 flex flex-col justify-between shadow-xl flex-shrink-0">
@@ -169,67 +172,19 @@ export default function App() {
             </div>
           </div>
 
-          {/* Role Navigation Workstations — Filtered strictly by User Role */}
-          <nav className="p-3 space-y-1 text-xs font-medium overflow-y-auto max-h-[calc(100vh-180px)]">
-            <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-              <span>{currentUser.role_display || currentUser.role} Access</span>
-              <span className="text-[9px] bg-teal-950 text-teal-400 border border-teal-800 px-1.5 py-0.5 rounded font-mono">RBAC SECURED</span>
-            </div>
-
-            {allowedWorkstations.map((workstation) => {
-              const Icon = workstation.icon;
-              const isActive = activeRole === workstation.id;
-              return (
-                <button 
-                  key={workstation.id}
-                  onClick={() => setActiveRole(workstation.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left ${
-                    isActive ? 'bg-teal-600 text-white shadow-sm font-semibold' : 'hover:bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : workstation.color}`} />
-                  <span className="truncate">{workstation.label}</span>
-                </button>
-              );
-            })}
+          <div className="p-3 border-b border-slate-800">
+            <div className="px-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">{currentUser.role_display || currentUser.role}</div>
+            <div className="px-3 text-sm font-semibold text-white truncate">{MENU_TITLES[activeRole] || allowedWorkstations.find((w) => w.id === activeRole)?.label}</div>
+            {MENU_ONLY.includes(activeRole) && allowedWorkstations.find((w) => !MENU_ONLY.includes(w.id)) && (
+              <button onClick={() => setActiveRole(allowedWorkstations.find((w) => !MENU_ONLY.includes(w.id)).id)} className="mt-2 mx-3 text-[11px] text-teal-400 hover:text-teal-300 font-semibold">
+                Back to {allowedWorkstations.find((w) => !MENU_ONLY.includes(w.id)).label}
+              </button>
+            )}
+          </div>
+          {/* Sections of the open workstation; each workstation registers its own */}
+          <nav aria-label="Sections" className="p-3 text-xs font-medium overflow-y-auto max-h-[calc(100vh-150px)]">
+            <SideNavList />
           </nav>
-        </div>
-
-        {/* User Session Profile & Sign Out Footer */}
-        <div className="p-3 border-t border-slate-800 bg-slate-950/40 text-[11px] text-slate-400 flex-shrink-0">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-teal-600/30 border border-teal-500/50 flex items-center justify-center text-teal-300 font-bold text-xs flex-shrink-0">
-                {currentUser.full_name ? currentUser.full_name.charAt(0).toUpperCase() : 'U'}
-              </div>
-              <div className="truncate">
-                <div className="font-semibold text-slate-200 truncate">{currentUser.full_name || currentUser.username}</div>
-                <div className="text-[10px] text-teal-400 font-medium truncate">
-                  {currentUser.role_display || currentUser.role}
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={handleLogout}
-              title="Sign Out"
-              className="p-1.5 rounded-lg hover:bg-rose-950/40 hover:text-rose-400 text-slate-400 border border-transparent hover:border-rose-900/50 transition-colors flex-shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px]">
-            <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span className="text-slate-300 truncate max-w-[120px]">{currentUser.assigned_branch?.name || "Lahore Main Hub"}</span>
-            </div>
-            <button 
-              onClick={handleLogout}
-              className="text-[10px] text-rose-400 hover:text-rose-300 font-semibold"
-            >
-              Sign Out
-            </button>
-          </div>
         </div>
       </aside>
 
@@ -257,30 +212,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Current User Badge */}
-            <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-teal-100 border border-teal-300 text-teal-800 font-bold text-xs flex items-center justify-center">
-                {currentUser.full_name ? currentUser.full_name.charAt(0).toUpperCase() : 'U'}
-              </div>
-              <div className="text-left hidden md:block">
-                <div className="text-xs font-bold text-slate-800 leading-tight">
-                  {currentUser.full_name || currentUser.username}
-                </div>
-                <div className="text-[10px] text-teal-700 font-semibold leading-tight">
-                  {currentUser.role_display || currentUser.role}
-                  {currentUser.employee_id && ` • ${currentUser.employee_id}`}
-                </div>
-              </div>
-            </div>
-
-            {/* Header Sign Out Button */}
-            <button 
-              onClick={handleLogout}
-              className="px-3 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
-            >
-              <LogOut className="w-3.5 h-3.5 text-rose-500" />
-              <span>Sign Out</span>
-            </button>
+            <AccountMenu user={currentUser} workstations={allowedWorkstations} activeRole={activeRole} onSelect={setActiveRole} onSignOut={handleLogout} />
           </div>
         </header>
 
@@ -301,5 +233,6 @@ export default function App() {
         </section>
       </main>
     </div>
+    </SideNavProvider>
   );
 }
