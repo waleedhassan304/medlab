@@ -40,6 +40,7 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 ### compliance
 - `QualityControlRun`: analyte FK, control_lot_number, control_level, target_mean, standard_deviation, measured_value, z_score, westgard_rule_evaluation, is_in_control, technician FK, corrective_action, created_at
 - `InventoryItem`: branch FK, name, sku, lot_number, unit, quantity, reorder_level, expiry_date (null), requires_cold_chain, created_at. One row per lot, unique (branch, sku, lot_number).
+- `CriticalNotification`: result FK, notified_user FK (null), recipient_name, notified_by FK, method (PHONE, EMAIL, IN_PERSON), read_back_confirmed, created_at. Legal record that a critical result was communicated.
 - `AuditLog` (insert only, `save()` on existing row and `delete()` raise): actor FK User (SET_NULL), actor_role, action (indexed), entity_type, entity_id, detail JSON (ids and field names only), branch FK, created_at (indexed)
 - `AdverseIncident`: incident_number (unique), branch FK, severity, title, description, immediate_action_taken, root_cause_analysis, capa_plan, reported_by FK, is_resolved, created_at
 
@@ -60,7 +61,6 @@ Nothing here exists yet. Each item is created in the phase named, and only if th
 
 Table or field | Phase | Page | Why it is needed
 ---|---|---|---
-`CriticalNotification`: result FK, notified_user FK, notified_by FK, method, read_back_confirmed, created_at | 21 | 27, 52 | Legal record of critical value calls.
 `DiagnosticOrder.narrative_report` (text, blank) | 23 | 51 | Narrative and histopathology text. One field, not a table.
 `HomeCollectionRequest`: patient FK, address, scheduled_slot, phlebotomist FK null, status, latitude, longitude, created_at | 24 | 45, 46, 53 | Home sampling booking and tracking.
 `CorporateClient`: name, client_type, credit_limit, contact_email, is_active. Plus nullable `Invoice.corporate_client` FK. | 25 | 55 | B2B billing. Reuses `Invoice`, no second invoice table.
@@ -70,3 +70,4 @@ Table or field | Phase | Page | Why it is needed
 Out of scope for new tables: rejection and redraw (use `Specimen.status` and `rejection_*`), shift handover (`ShiftAttendance.handover_notes`), PHC hub (`Branch.phc_*`), commission rules UI (`DoctorCommissionRule`), HL7 hub (no storage, logs only).
 
 Built in Phase 20: `InventoryItem`, `DailyCashClose`, `PayoutBatch` (+ `DoctorCommissionEntry.payout_batch`). Not built: refunds, petty cash, opening float, stock lots with FEFO, reminders and write-offs, evidence documents.
+Built in Phase 21: `CriticalNotification`. Rejection and redraw use `Specimen` (status REJECTED, rejection_code) plus a new `Specimen` row in PENDING_DRAW on the same order.
