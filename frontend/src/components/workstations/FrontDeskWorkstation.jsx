@@ -210,11 +210,18 @@ export default function FrontDeskWorkstation() {
     }
 
     try {
-      const res = await createPatient({
-        ...newPatient,
-        registered_branch: 1,
-        age_years: parseInt(newPatient.age_years) || 0
-      });
+      const payload = { ...newPatient, registered_branch: 1, age_years: parseInt(newPatient.age_years) || 0 };
+      let res = await createPatient(payload);
+      if (!res.success && res.error && res.error.code === 'DUPLICATE') {
+        const m = res.error.matches || [];
+        const list = m.map((p) => `${p.mr_number} ${p.full_name}`).join(', ');
+        if (window.confirm(`Possible duplicate: ${list}.\nOK = use the existing patient, Cancel = review or create anyway.`) && m[0]) {
+          const found = (await getPatients(m[0].mr_number)).find((p) => p.id === m[0].id);
+          if (found) { setSelectedPatient(found); setActiveTab('pos'); setRegLoading(false); return; }
+        } else if (window.confirm('Create a new record anyway?')) {
+          res = await createPatient({ ...payload, confirm_duplicate: true });
+        }
+      }
 
       if (res.success && res.data) {
         setAllPatients([res.data, ...allPatients]);
