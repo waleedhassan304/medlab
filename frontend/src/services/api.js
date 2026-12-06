@@ -55,6 +55,9 @@ export const enqueueOfflineAction = (action) => {
   localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
 };
 
+export const saveOfflineQueue = (queue) => {
+  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+};
 export const clearOfflineQueue = () => {
   localStorage.removeItem(OFFLINE_QUEUE_KEY);
 };
@@ -148,6 +151,7 @@ export const verifyOrder = async (orderId) => {
     const res = await apiClient.post(`/orders/${orderId}/verify_order/`);
     return res.data;
   } catch (err) {
+    if (err.response) return { status: 'ERROR', error: err.response.data?.error || err.response.data?.detail || 'The server rejected this request.' };
     enqueueOfflineAction({ type: 'VERIFY_ORDER', orderId });
     return { status: 'QUEUED_OFFLINE', message: 'Action buffered locally in offline SQLite cache.' };
   }
@@ -158,6 +162,7 @@ export const createOrderWithBilling = async (payload) => {
     const res = await apiClient.post('/orders/create_order_with_billing/', payload);
     return res.data;
   } catch (err) {
+    if (err.response) return { status: 'ERROR', error: err.response.data?.error || err.response.data?.detail || 'The server rejected this request.' };
     enqueueOfflineAction({ type: 'CREATE_ORDER', payload });
     return { status: 'QUEUED_OFFLINE', message: 'Order and payment split buffered offline.' };
   }
@@ -178,6 +183,7 @@ export const confirmSpecimenCollection = async (specimenId, temperature = '4.2 C
     const res = await apiClient.post(`/specimens/${specimenId}/confirm_collection/`, { temperature });
     return res.data;
   } catch (err) {
+    if (err.response) return { status: 'ERROR', error: err.response.data?.error || err.response.data?.detail || 'The server rejected this request.' };
     enqueueOfflineAction({ type: 'CONFIRM_COLLECTION', specimenId, temperature });
     return { status: 'QUEUED_OFFLINE', message: 'Cold chain collection logged to local buffer.' };
   }
@@ -198,6 +204,7 @@ export const updateResultValue = async (resultId, measuredValue) => {
     const res = await apiClient.patch(`/results/${resultId}/`, { measured_value: measuredValue });
     return res.data;
   } catch (err) {
+    if (err.response) return { status: 'ERROR', error: err.response.data?.error || err.response.data?.detail || 'The server rejected this request.' };
     enqueueOfflineAction({ type: 'UPDATE_RESULT', resultId, measuredValue });
     return { status: 'QUEUED_OFFLINE' };
   }
@@ -249,6 +256,7 @@ export const settleDoctorCommission = async (commissionId) => {
     const res = await apiClient.post(`/commissions/${commissionId}/settle_payout/`);
     return res.data;
   } catch (err) {
+    if (err.response) return { status: 'ERROR', error: err.response.data?.error || err.response.data?.detail || 'The server rejected this request.' };
     enqueueOfflineAction({ type: 'SETTLE_COMMISSION', commissionId });
     return { status: 'QUEUED_OFFLINE', message: 'IBFT settlement queued offline.' };
   }
@@ -297,17 +305,27 @@ export const setStoredAuthUser = (user) => {
 export const loginUser = async (username, password) => {
   try {
     const res = await apiClient.post('/auth/login/', { username, password });
+    if (res.data && res.data.mfa_required) {
+      return { success: false, mfaRequired: true, challengeId: res.data.challenge_id };
+    }
     if (res.data && res.data.token) {
       setStoredAuthUser(res.data);
     }
     return { success: true, user: res.data };
   } catch (err) {
-    const errorMessage = err.response?.data?.error || 'Unable to authenticate. Check server connection.';
+    const errorMessage = err.response?.data?.error || 'Unable to sign in. Check the server connection.';
     return { success: false, error: errorMessage };
   }
 };
-
-export const logoutUser = async () => {
+export const verifyMfa = async (challengeId, code) => {
+  try {
+    const res = await apiClient.post('/auth/mfa/verify/', { challenge_id: challengeId, code });
+    setStoredAuthUser(res.data);
+    return { success: true, user: res.data };
+  } catch (err) {
+    return { success: false, error: err.response?.data?.error || 'Verification failed.' };
+  }
+};export const logoutUser = async () => {
   try {
     await apiClient.post('/auth/logout/');
   } catch (e) {
@@ -493,4 +511,33 @@ export const getHomeVisits = () => call('get', '/home-visits/');
 export const assignHomeVisit = (id, phlebotomist) => call('post', `/home-visits/${id}/assign/`, { phlebotomist });
 export const getPhlebotomistToday = () => call('get', '/phlebotomist/today/');
 export const visitAction = (id, act, payload = {}) => call('post', `/phlebotomist/visits/${id}/${act}/`, payload);
+// ----------------------------------------------------------------------
+// Account and security (Pages 57, 58), offline sync (59), public verify (60), corporate billing (55)
+// ----------------------------------------------------------------------
+export const requestPasswordReset = (identifier) => call('post', '/auth/password/reset-request/', { identifier });
+export const confirmPasswordReset = (token, newPassword) => call('post', '/auth/password/reset/', { token, new_password: newPassword });
+export const changeMyPassword = (current, next) => call('post', '/me/password/', { current_password: current, new_password: next });
+export const getMyPreferences = () => call('get', '/me/preferences/');
+export const saveMyPreferences = (prefs) => call('put', '/me/preferences/', prefs);
+export const mfaSetup = () => call('post', '/me/mfa/setup/');
+export const mfaEnable = (pending, code) => call('post', '/me/mfa/enable/', { pending, code });
+export const mfaDisable = (password, code) => call('post', '/me/mfa/disable/', { password, code });
+export const signOutEverywhere = () => call('post', '/me/sign-out-everywhere/');
+export const syncOfflineQueue = (actions) => call('post', '/v1/sync/batch', { actions: actions.map((a) => ({ ...a, client_id: a.id })) });
+export const getMaintenance = () => call('get', '/v1/system/maintenance');
+export const setMaintenance = (readOnly, message) => call('post', '/v1/system/maintenance', { read_only: readOnly, message });
+export const openSopPdf = () => openPdf('/v1/system/sop.pdf');
+export const verifyReportCode = (code) => call('get', `/public/verify/${encodeURIComponent(code)}/`);
+export const reportFraud = (payload) => call('post', '/public/fraud-reports/', payload);
+export const openCertificate = (code) => openPdf(`/public/verify/${encodeURIComponent(code)}/certificate.pdf`);
+export const getB2bClients = () => listOf('/b2b/clients/');
+export const saveB2bClient = (payload, id) => (id ? call('patch', `/b2b/clients/${id}/`, payload) : call('post', '/b2b/clients/', payload));
+export const getB2bOverview = () => call('get', '/b2b/overview/');
+export const getB2bClaims = (params) => call('get', '/b2b/claims/', undefined, { params });
+export const createB2bClaim = (payload) => call('post', '/b2b/claims/', payload);
+export const b2bClaimAction = (id, act, payload = {}) => call('post', `/b2b/claims/${id}/${act}/`, payload);
+export const generateB2bInvoice = (client, period) => call('post', '/b2b/invoices/generate/', { client, period });
+export const downloadB2bInvoicePdf = (client, period) => download('/b2b/invoices/generate/', `corporate-invoice-${period}.pdf`, { client, period });
+export const downloadB2bClaims = (client, period) => download('/b2b/claims/export/', 'claims.csv', { client, period });
+export const recordB2bPayment = (client, amount, reference) => call('post', '/b2b/payments/', { client, amount, reference });
 export default apiClient;
