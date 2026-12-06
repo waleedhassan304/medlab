@@ -56,6 +56,7 @@ class DiagnosticOrder(models.Model):
     icd10_code = models.CharField(max_length=50, blank=True, null=True)
     profiles = models.ManyToManyField('catalog.Profile', blank=True)
     analytes = models.ManyToManyField('catalog.Analyte', blank=True)
+    narrative_report = models.TextField(blank=True, default='', help_text='Pathologist narrative or morphology comment printed on the report')
     order_items_json = models.JSONField(default=list, blank=True, help_text="Line-item test profiles with individual fees, discount percentages, and net prices")
     total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
