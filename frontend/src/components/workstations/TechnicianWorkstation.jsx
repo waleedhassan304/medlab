@@ -8,6 +8,7 @@ import {
 } from '../../services/api';
 
 import { SopPanel } from './ComplianceHub';
+import SpecimenCustody from './SpecimenCustody';
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-emerald-500';
 const btnCls = 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
 const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
@@ -131,7 +132,7 @@ export default function TechnicianWorkstation() {
   };
 
   const tabs = [['dashboard', Activity, 'Page 20: Shift Dashboard'], ['shift', Clock, 'Pages 19 and 26: Shift'], ['accession', ScanLine, 'Page 21: Accessioning'],
-    ['worklist', ListChecks, 'Page 22: Worklist'], ['entry', FlaskConical, 'Page 23: Result Entry'], ['qc', Activity, 'Page 24: QC'], ['critical', PhoneCall, 'Page 27: Critical Values']];
+    ['worklist', ListChecks, 'Page 22: Worklist'], ['entry', FlaskConical, 'Page 23: Result Entry'], ['qc', Activity, 'Page 24: QC'], ['critical', PhoneCall, 'Page 27: Critical Values'], ['custody', ScanLine, 'Specimen Custody and Storage']];
   const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
   const lastQc = qc[0];
 
@@ -250,6 +251,7 @@ export default function TechnicianWorkstation() {
         </div>
       )}
 
+      {tab === 'custody' && <SpecimenCustody say={say} />}
       {tab === 'critical' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
           <h3 className="font-bold text-base">Critical values awaiting notification ({crit.length})</h3>
