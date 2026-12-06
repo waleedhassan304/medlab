@@ -285,10 +285,10 @@ class PayoutBatchViewSet(viewsets.ReadOnlyModelViewSet):
         resp = HttpResponse(content_type='text/csv')
         resp['Content-Disposition'] = f'attachment; filename="{batch.reference}.csv"'
         w = csv.writer(resp)
-        w.writerow(['doctor', 'pmdc', 'order', 'billed', 'commission', 'reference'])
+        w.writerow(['doctor', 'pmdc', 'bank_account_title', 'iban', 'order', 'billed', 'commission', 'reference'])
         for e in batch.entries.select_related('doctor', 'order'):
             w.writerow([e.doctor.get_full_name() or e.doctor.username, e.doctor.council_registration_number or '',
-                        e.order.order_number, e.billed_amount, e.commission_earned, batch.reference])
+                        e.doctor.bank_account_title, e.doctor.bank_iban, e.order.order_number, e.billed_amount, e.commission_earned, batch.reference])
         return resp
 
 
