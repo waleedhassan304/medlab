@@ -18,6 +18,8 @@ class User(AbstractUser):
     employee_id = models.CharField(max_length=50, blank=True, null=True, unique=True)
     cnic = models.CharField(max_length=20, blank=True, null=True)
     council_registration_number = models.CharField(max_length=50, blank=True, null=True, help_text="PMDC, PMF or Nursing Registration")
+    bank_account_title = models.CharField(max_length=120, blank=True, default="")
+    bank_iban = models.CharField(max_length=34, blank=True, default="", help_text="Used for referral commission payouts")
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     assigned_branch = models.ForeignKey('branches.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='staff_members')
     is_mfa_enforced = models.BooleanField(default=False)
