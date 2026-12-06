@@ -103,9 +103,14 @@ class DiagnosticOrderSerializer(serializers.ModelSerializer):
     assigned_phlebotomist_name = serializers.CharField(source='assigned_phlebotomist.get_full_name', read_only=True, default=None)
     assigned_technician_name = serializers.CharField(source='assigned_technician.get_full_name', read_only=True, default=None)
     assigned_pathologist_name = serializers.CharField(source='assigned_pathologist.get_full_name', read_only=True, default=None)
+    assignment_history = serializers.SerializerMethodField()
     specimens = SpecimenSerializer(many=True, read_only=True)
     invoice = InvoiceSerializer(read_only=True)
     profiles_details = ProfileSerializer(source='profiles', many=True, read_only=True)
+
+    def get_assignment_history(self, obj):
+        rows = AuditLog.objects.filter(action='order.reassigned', entity_type='DiagnosticOrder', entity_id=str(obj.pk)).order_by('created_at')
+        return [{'at': r.created_at, 'role': r.detail.get('field', '').replace('assigned_', ''), 'from': r.detail.get('from'), 'to': r.detail.get('to')} for r in rows]
 
     class Meta:
         model = DiagnosticOrder

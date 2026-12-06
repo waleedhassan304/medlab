@@ -1608,6 +1608,12 @@ export default function FrontDeskWorkstation() {
                                 <div className="text-xs text-slate-600 mt-1">
                                   <strong>Referring Doctor:</strong> {ord.referring_doctor_name || ord.doctor_name_free_text || 'Self-Referred / Walk-In'}
                                 </div>
+                                <div className="text-xs text-slate-600 mt-1" data-testid="order-assigned-staff">
+                                  <strong>Assigned:</strong> Phlebotomist {ord.assigned_phlebotomist_name || 'none'} • Technician {ord.assigned_technician_name || 'none'} • Pathologist {ord.assigned_pathologist_name || 'none'}
+                                  {(ord.assignment_history || []).map((h, i) => (
+                                    <div key={i} className="text-[10px] text-amber-700">Handover ({h.role}): {h.from || 'unassigned'} to {h.to} at {new Date(h.at).toLocaleString()}</div>
+                                  ))}
+                                </div>
                               </div>
 
                               <div className="flex items-center gap-2">

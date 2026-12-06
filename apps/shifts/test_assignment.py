@@ -75,3 +75,17 @@ class AssignmentTests(TestCase):
         DiagnosticOrder.objects.filter(pk=o.pk).update(assigned_pathologist=old)
         self.assertEqual(reassign_due(now=at(14, 40)), 1)
         o.refresh_from_db(); self.assertEqual(o.assigned_pathologist, new)
+
+
+    def test_handover_is_visible_in_the_order_history(self):
+        from rest_framework.test import APIClient
+        old, _ = self.staff('old', 'PATHOLOGIST', 'MORNING')
+        new, _ = self.staff('new', 'PATHOLOGIST', 'CUSTOM')
+        admin = User.objects.create_user(username='adm', password='x', role='LAB_ADMIN', assigned_branch=self.b)
+        o = self.order()
+        DiagnosticOrder.objects.filter(pk=o.pk).update(assigned_pathologist=old)
+        reassign_due(now=at(14, 40))
+        c = APIClient(); c.force_authenticate(admin)
+        row = c.get(f'/api/patients/{self.p.id}/history/').json()['orders'][0]
+        self.assertEqual(row['assigned_pathologist_name'] or '', new.get_full_name())
+        self.assertEqual([(h['role'], h['from'], h['to']) for h in row['assignment_history']], [('pathologist', 'old', 'new')])
