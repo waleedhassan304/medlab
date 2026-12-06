@@ -234,7 +234,8 @@ class ProfileView(APIView):
     def _data(u):
         return {'username': u.username, 'role': u.role, 'first_name': u.first_name, 'last_name': u.last_name, 'email': u.email,
                 'phone_number': u.phone_number or '', 'council_registration_number': u.council_registration_number or '',
-                'branch': u.assigned_branch.code if u.assigned_branch else None, 'has_signature': bool(u.digital_signature)}
+                'branch': u.assigned_branch.code if u.assigned_branch else None, 'has_signature': bool(u.digital_signature),
+                'mfa_enabled': bool(u.mfa_secret)}
 
     def get(self, request):
         return Response(self._data(request.user))
