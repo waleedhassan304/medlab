@@ -264,7 +264,7 @@ class ProfileViewSet(AuditedMixin, viewsets.ModelViewSet):
     queryset = Profile.objects.all().order_by('code')
     serializer_class = ProfileSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
-    read_roles = ALL_STAFF + ['REFERRING_DOCTOR']
+    read_roles = ALL_STAFF + ['REFERRING_DOCTOR', 'PATIENT']
     write_roles = ['SUPER_ADMIN']
     action_roles = {'update_discount_policy': ['SUPER_ADMIN', 'LAB_ADMIN']}
 
