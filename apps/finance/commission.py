@@ -17,7 +17,31 @@ def commission_for(rule, invoice, profile_count):
     return amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
+def accrue_agent_commission(order):
+    """Marketing agent: percentage of the net bill, once, when the report is released and the invoice is paid."""
+    from apps.finance.models import AgentCommissionEntry
+    if not order.agent_id or order.status != 'DELIVERED':
+        return None
+    invoice = Invoice.objects.filter(order=order).first()
+    if not invoice or invoice.dues_amount > 0:
+        return None
+    entry = AgentCommissionEntry.objects.filter(order=order).first()
+    if entry and entry.is_settled:
+        return entry
+    amount = (invoice.net_amount * order.agent.percentage_rate / Decimal('100')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if entry:
+        entry.billed_amount, entry.commission_earned = invoice.net_amount, amount
+        entry.save(update_fields=['billed_amount', 'commission_earned'])
+        return entry
+    return AgentCommissionEntry.objects.create(agent=order.agent, order=order, billed_amount=invoice.net_amount, commission_earned=amount)
+
+
 def accrue_commission(order):
+    accrue_agent_commission(order)
+    return accrue_doctor_commission(order)
+
+
+def accrue_doctor_commission(order):
     """Create or refresh the doctor's commission entry for a released, fully paid order.
     Returns the entry, or None when nothing is due yet. Settled entries are never changed."""
     if not order.referring_doctor_id or order.status != 'DELIVERED':
