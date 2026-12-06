@@ -6,8 +6,8 @@ from core.views import (
     PatientViewSet, DiagnosticOrderViewSet, SpecimenViewSet, ResultViewSet,
     InvoiceViewSet, PaymentViewSet, DoctorCommissionEntryViewSet, ShiftRosterViewSet,
     QualityControlRunViewSet, AdverseIncidentViewSet, HL7IngestionView,
-    HealthPingView, SyncBatchView, SystemMaintenanceView, DashboardStatsView,
-    AuthLoginView, AuthLogoutView, AuthMeView, ReferenceIntervalViewSet,
+    HealthPingView, DashboardStatsView,
+    AuthLogoutView, AuthMeView, ReferenceIntervalViewSet,
     DoctorCommissionRuleViewSet, AuditLogViewSet, ConsolidatedPnLView, HL7MessagesView
 )
 from core.views_bench import MyShiftView, ClockInView, ClockOutView, WorklistView, BenchDashboardView
@@ -22,6 +22,13 @@ from core.views_patient import (
     PatientRegisterView, PatientDashboardView, SlotsView, BookingsView, BookingCancelView, BookingTrackView, ReportsVaultView,
     ShareLinkView, SharedReportView, BiomarkersView, HomeVisitStaffView, PhlebotomistTodayView, VisitActionView
 )
+from core.views_auth import (
+    LoginView, MfaVerifyView, ChangePasswordView, SignOutEverywhereView, PreferencesView, MfaManageView,
+    PasswordResetRequestView, PasswordResetConfirmView
+)
+from core.views_system import SyncBatchView, MaintenanceView, SopPdfView
+from core.views_public import VerifyView, CertificateView, FraudReportView
+from core.views_b2b import ClientViewSet, ClaimsView, ClaimActionView, OverviewView, InvoiceGenerateView, ClaimExportView, PaymentView
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
     TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
@@ -46,12 +53,29 @@ router.register(r'incidents', AdverseIncidentViewSet)
 router.register(r'reference-intervals', ReferenceIntervalViewSet)
 router.register(r'commission-rules', DoctorCommissionRuleViewSet)
 router.register(r'audit-log', AuditLogViewSet)
+router.register(r'b2b/clients', ClientViewSet)
 router.register(r'payout-batches', PayoutBatchViewSet)
 router.register(r'inventory', InventoryViewSet)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/auth/login/', AuthLoginView.as_view(), name='auth-login'),
+    path('api/auth/login/', LoginView.as_view(), name='auth-login'),
+    path('api/public/verify/<str:code>/', VerifyView.as_view()),
+    path('api/public/verify/<str:code>/certificate.pdf', CertificateView.as_view()),
+    path('api/public/fraud-reports/', FraudReportView.as_view()),
+    path('api/b2b/overview/', OverviewView.as_view()),
+    path('api/b2b/claims/', ClaimsView.as_view()),
+    path('api/b2b/claims/export/', ClaimExportView.as_view()),
+    path('api/b2b/claims/<int:pk>/<str:act>/', ClaimActionView.as_view()),
+    path('api/b2b/invoices/generate/', InvoiceGenerateView.as_view()),
+    path('api/b2b/payments/', PaymentView.as_view()),
+    path('api/auth/mfa/verify/', MfaVerifyView.as_view()),
+    path('api/auth/password/reset-request/', PasswordResetRequestView.as_view()),
+    path('api/auth/password/reset/', PasswordResetConfirmView.as_view()),
+    path('api/me/password/', ChangePasswordView.as_view()),
+    path('api/me/preferences/', PreferencesView.as_view()),
+    path('api/me/mfa/<str:action>/', MfaManageView.as_view()),
+    path('api/me/sign-out-everywhere/', SignOutEverywhereView.as_view()),
     path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
@@ -100,6 +124,7 @@ urlpatterns = [
     path('api/hl7/ingest/', HL7IngestionView.as_view(), name='hl7-ingest'),
     path('api/v1/health/ping', HealthPingView.as_view(), name='health-ping'),
     path('api/v1/sync/batch', SyncBatchView.as_view(), name='sync-batch'),
-    path('api/v1/system/maintenance', SystemMaintenanceView.as_view(), name='system-maintenance'),
+    path('api/v1/system/sop.pdf', SopPdfView.as_view()),
+    path('api/v1/system/maintenance', MaintenanceView.as_view(), name='system-maintenance'),
     path('api/', include(router.urls)),
 ]
