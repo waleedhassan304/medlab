@@ -35,7 +35,7 @@ class DiagnosticReportPDFGenerator:
         output_filepath = os.path.join(settings.MEDIA_ROOT, filename)
 
         # Generate QR code
-        verify_url = f"https://verify.medlab.pk/report/{order.order_number}"
+        verify_url = f"{getattr(settings, 'PUBLIC_VERIFY_BASE', 'https://verify.medlab.pk/v')}/{order.security_code or order.order_number}"
         qr_io = BytesIO()
         
         if REPORTLAB_AVAILABLE:
@@ -172,7 +172,7 @@ class DiagnosticReportPDFGenerator:
             )
             auth_notice = Paragraph(
                 "<b>TAMPER-PROOF DOCUMENT SEAL:</b><br/>"
-                "Scan QR code or visit https://verify.medlab.pk with code above.<br/>"
+                f"Report code: <b>{order.security_code or 'pending'}</b>. Scan the QR code or enter the code at the MedLab verification page.<br/>"
                 "This electronic diagnostic report is valid without physical signature under PHC guidelines.",
                 sub_style
             )
