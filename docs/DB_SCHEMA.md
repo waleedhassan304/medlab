@@ -96,3 +96,9 @@ clinical_diagnosticorder gains three nullable FKs to User: assigned_phlebotomist
 - clinical_diagnosticorder.agent (nullable FK).
 - accounts_user.bank_account_title and bank_iban: shown in the doctor payout CSV.
 - Refunds add no table: a negative finance_payment plus a matching reduction of the invoice net and paid amounts.
+
+## Phase 34 additions (specimen custody, migration clinical 0009)
+
+- clinical_specimen: parent (self FK, aliquots), storage_location, stored_at, retain_until, disposed_at, disposed_by.
+- clinical_specimenevent: specimen, event (COLLECTED, RECEIVED, REJECTED, ALIQUOTED, STORED, DISPOSED), actor, location, note, at. Written when a tube is collected, accessioned, rejected, split, stored or disposed. Tubes handled before this phase have no events.
+- Aliquots have status PROCESSED, carry no results, and are ignored by the worklist, auto-verify and the report PDF.
