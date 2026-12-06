@@ -123,7 +123,7 @@ class DiagnosticReportPDFGenerator:
                 Paragraph("<b>Flag</b>", header_label),
             ]]
 
-            specimens = order.specimens.prefetch_related('results__analyte').all()
+            specimens = order.specimens.filter(parent__isnull=True).prefetch_related('results__analyte')
             for specimen in specimens:
                 for res in specimen.results.all():
                     flag_text = "Normal"
