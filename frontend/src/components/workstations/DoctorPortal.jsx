@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Stethoscope, Activity, Plus, DollarSign, BarChart3, UserCog, CheckCircle2, AlertTriangle, FileText, Download, Save } from 'lucide-react';
 import {
@@ -79,6 +80,7 @@ export default function DoctorPortal() {
 
   const tabs = [['dashboard', Activity, 'Page 38: Overview'], ['cpoe', Plus, 'Page 39: Order Entry'], ['roster', FileText, 'Page 40: Result Roster'],
     ['ledger', DollarSign, 'Page 41: Commission'], ['analytics', BarChart3, 'Page 42: Analytics'], ['profile', UserCog, 'Page 43: Profile & Signature']];
+  const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
 
   return (
     <div className="space-y-6">
@@ -87,7 +89,7 @@ export default function DoctorPortal() {
         <div><h2 className="text-base font-bold text-slate-900">Dr. {me ? `${me.first_name} ${me.last_name}`.trim() || me.username : ''}</h2>
           <div className="text-xs text-slate-500">PMDC {me?.council_registration_number || 'not on file'}</div></div>
       </div>
-      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+      <div className={hosted ? 'hidden' : "flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold"}>
         {tabs.map(([id, Icon, label]) => (<button key={id} onClick={() => setTab(id)} className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><Icon className="w-4 h-4" /> {label}</button>))}
       </div>
       {notice && (
