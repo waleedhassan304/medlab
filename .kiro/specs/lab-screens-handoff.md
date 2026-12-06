@@ -10,3 +10,7 @@ Compliance hub done (equipment and calibration lockout, SOP read receipts, crede
 ## Phase 31
 
 Shift-based assignment and automatic handover (see lab-screens-31-shift-assignment). 188 Django tests, 39 lifecycle checks, 12 form scenarios pass.
+
+## Phase 32
+
+Navigation redesign. Top-right account menu (AccountMenu.jsx): workstation switch for roles with more than one, Account & Security, QR verify, system status and offline buffer, Sign Out. Left panel (SideNav.jsx) shows only the open workstation's sections; each workstation registers its tabs with useSideNav and hides its own tab bar. Front desk nests Desk Operations sub-pages under that item. tests/ui click_through.mjs and forms.mjs now go through the menu.
