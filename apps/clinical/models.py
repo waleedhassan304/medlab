@@ -76,6 +76,7 @@ class DiagnosticOrder(models.Model):
     total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     net_payable = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    agent = models.ForeignKey('finance.CommissionAgent', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders')
     assigned_phlebotomist = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders_to_draw')
     assigned_technician = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders_to_run')
     assigned_pathologist = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders_to_sign')
