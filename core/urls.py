@@ -14,6 +14,10 @@ from core.views_bench import MyShiftView, ClockInView, ClockOutView, WorklistVie
 from core.views_frontdesk import (
     DeskDashboardView, CollectionQueueView, ReceiptView, ReportsReadyView, ReportPickupView, CollectDuesView
 )
+from core.views_clinician import (
+    DoctorDashboardView, DoctorRosterView, DoctorAnalyticsView, DoctorReportsZipView, CommissionStatementView,
+    PathologistQueueView, CriticalNotificationListView, ProfileView
+)
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
     TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
@@ -47,6 +51,14 @@ urlpatterns = [
     path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/doctor/dashboard/', DoctorDashboardView.as_view()),
+    path('api/doctor/roster/', DoctorRosterView.as_view()),
+    path('api/doctor/analytics/', DoctorAnalyticsView.as_view()),
+    path('api/doctor/reports.zip', DoctorReportsZipView.as_view()),
+    path('api/doctor/commission-statement/', CommissionStatementView.as_view()),
+    path('api/pathologist/queue/', PathologistQueueView.as_view()),
+    path('api/critical-notifications/', CriticalNotificationListView.as_view()),
+    path('api/profile/', ProfileView.as_view()),
     path('api/frontdesk/dashboard/', DeskDashboardView.as_view()),
     path('api/frontdesk/queue/', CollectionQueueView.as_view()),
     path('api/frontdesk/receipt/<int:invoice_id>/', ReceiptView.as_view()),
