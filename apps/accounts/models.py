@@ -22,6 +22,8 @@ class User(AbstractUser):
     assigned_branch = models.ForeignKey('branches.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='staff_members')
     is_mfa_enforced = models.BooleanField(default=False)
     digital_signature = models.ImageField(upload_to='signatures/', null=True, blank=True)
+    mfa_secret = models.CharField(max_length=200, blank=True, default='', help_text='Signed TOTP secret, empty when MFA is not enabled')
+    preferences = models.JSONField(default=dict, blank=True)
     
     def save(self, *args, **kwargs):
         if self.role == RoleChoices.SUPER_ADMIN:
