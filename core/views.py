@@ -683,7 +683,7 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', *BENCH, 'PATHOLOGIST', 'PHLEBOTOMIST']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']
-    action_roles = {'confirm_collection': ['SUPER_ADMIN', 'LAB_ADMIN', 'PHLEBOTOMIST'],
+    action_roles = {'confirm_collection': ['SUPER_ADMIN', 'LAB_ADMIN', 'PHLEBOTOMIST', 'RECEPTIONIST'],
                     'accession': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH],
                     'reject': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']}
     branch_field = 'order__branch'
@@ -747,9 +747,18 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def confirm_collection(self, request, pk=None):
         sp = self.get_object()
+        if sp.status != SpecimenStatus.PENDING_DRAW:
+            return Response({"error": f"Specimen is {sp.status}, only pending draws can be collected."}, status=status.HTTP_409_CONFLICT)
+        if request.user.role == 'RECEPTIONIST' and not request.data.get('identity_verified'):
+            return Response({"error": "Confirm the patient stated their full name and date of birth before collection."}, status=status.HTTP_400_BAD_REQUEST)
         sp.status = SpecimenStatus.COLLECTED
         sp.collected_at = timezone.now()
+        sp.collector = request.user
         sp.save()
+        if sp.order.status == OrderStatus.ORDERED:
+            sp.order.status = OrderStatus.COLLECTED
+            sp.order.save(update_fields=['status'])
+        log_action(request, 'specimen.collect', sp, {'barcode': sp.barcode})
         temp = request.data.get('temperature', '4.2 C')
         return Response({
             "status": "SUCCESS",
