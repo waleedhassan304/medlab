@@ -43,6 +43,9 @@ class BranchScopedMixin:
         user = self.request.user
         role = getattr(user, 'role', None)
         if role == SUPER:
+            bid = self.request.query_params.get('branch')
+            if bid and bid.isdigit() and self.branch_field:
+                return qs.filter(**{self.branch_field: int(bid)})
             return qs
         if role == 'REFERRING_DOCTOR':
             return qs.filter(**{self.doctor_field: user}).distinct() if self.doctor_field else qs.none()
