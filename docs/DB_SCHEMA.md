@@ -71,3 +71,7 @@ Built in Phase 21: `CriticalNotification`. Rejection and redraw use `Specimen` (
 Built in Phase 23: `DiagnosticOrder.narrative_report`. A pathologist signature is recorded as `Result.verified_by` and `verified_at` plus an `order.sign` audit entry.
 Built in Phase 24: `HomeCollectionRequest`. A cancelled home order keeps its invoice with dues set to 0.
 Built in Phase 25: all remaining planned items. Section 2 is now empty. Tokens: `authtoken_token.created` is checked against 12 hours. Offline sync idempotency keys are `AuditLog` rows with action `sync.applied`.
+
+## Phase 29 addition: clinical_patientdocument
+
+Columns: id, patient (FK Patient), kind (ID_CARD, INSURANCE, OTHER), file (private upload), original_name, uploaded_by (FK User, nullable), uploaded_at. Files are served only by the authenticated view /api/patient-documents/<id>/file/. Migration: clinical 0006.
