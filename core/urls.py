@@ -11,6 +11,9 @@ from core.views import (
     DoctorCommissionRuleViewSet, AuditLogViewSet, ConsolidatedPnLView, HL7MessagesView
 )
 from core.views_bench import MyShiftView, ClockInView, ClockOutView, WorklistView, BenchDashboardView
+from core.views_frontdesk import (
+    DeskDashboardView, CollectionQueueView, ReceiptView, ReportsReadyView, ReportPickupView, CollectDuesView
+)
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
     TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
@@ -44,6 +47,12 @@ urlpatterns = [
     path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/frontdesk/dashboard/', DeskDashboardView.as_view()),
+    path('api/frontdesk/queue/', CollectionQueueView.as_view()),
+    path('api/frontdesk/receipt/<int:invoice_id>/', ReceiptView.as_view()),
+    path('api/frontdesk/reports/', ReportsReadyView.as_view()),
+    path('api/frontdesk/reports/<int:order_id>/pickup/', ReportPickupView.as_view()),
+    path('api/frontdesk/collect-dues/', CollectDuesView.as_view()),
     path('api/bench/shift/', MyShiftView.as_view()),
     path('api/bench/clock-in/', ClockInView.as_view()),
     path('api/bench/clock-out/', ClockOutView.as_view()),
