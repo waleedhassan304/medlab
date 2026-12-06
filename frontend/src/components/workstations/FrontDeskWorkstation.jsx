@@ -393,6 +393,14 @@ export default function FrontDeskWorkstation() {
 
     try {
       const res = await createOrderWithBilling(payload);
+      if (res.error || res.status === 'ERROR') {
+        setItemDiscountWarning(res.error || 'The order was rejected by the server.');
+        return;
+      }
+      if (res.status === 'QUEUED_OFFLINE') {
+        setItemDiscountWarning('No connection. The order was saved on this device and will be sent from the offline console.');
+        return;
+      }
       setOrderSuccess({
         order_number: res.order_number,
         invoice_number: res.invoice_number,
