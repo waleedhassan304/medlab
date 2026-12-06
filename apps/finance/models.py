@@ -8,6 +8,20 @@ class PaymentMethod(models.TextChoices):
     BANK_TRANSFER = 'BANK_TRANSFER', 'Direct Bank Transfer / IBFT'
     INSURANCE = 'INSURANCE', 'Corporate / Insurance Direct Billing'
 
+class CorporateClient(models.Model):
+    """Corporate or insurance panel account (page 55)."""
+    CLIENT_TYPES = [('CORPORATE', 'Corporate panel'), ('INSURANCE', 'Insurance')]
+    name = models.CharField(max_length=200, unique=True)
+    client_type = models.CharField(max_length=20, choices=CLIENT_TYPES, default='CORPORATE')
+    contract_discount_pct = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    credit_limit = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    contact_email = models.EmailField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+
 class Invoice(models.Model):
     invoice_number = models.CharField(max_length=60, unique=True)
     order = models.OneToOneField('clinical.DiagnosticOrder', on_delete=models.CASCADE, related_name='invoice')
@@ -21,6 +35,10 @@ class Invoice(models.Model):
     paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     dues_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     is_fully_paid = models.BooleanField(default=False)
+    corporate_client = models.ForeignKey('CorporateClient', on_delete=models.SET_NULL, null=True, blank=True, related_name='invoices')
+    claim_status = models.CharField(max_length=20, blank=True, default='', help_text='DRAFT, SUBMITTED, APPROVED, REJECTED or PAID for corporate claims')
+    employee_ref = models.CharField(max_length=60, blank=True, default='')
+    preauth_ref = models.CharField(max_length=60, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     
     def __str__(self):
