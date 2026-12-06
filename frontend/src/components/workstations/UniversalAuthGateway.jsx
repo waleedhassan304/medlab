@@ -1,235 +1,106 @@
-import React, { useState } from 'react';
-import { 
-  Lock, KeyRound, Fingerprint, Shield, CheckCircle2, AlertTriangle, 
-  User, Building2, Smartphone, ArrowRight
-} from 'lucide-react';
-import { loginUser } from '../../services/api';
+import React, { useState, useEffect } from 'react';
+import { KeyRound, ShieldCheck, SlidersHorizontal, LogOut, CheckCircle2, AlertTriangle } from 'lucide-react';
+import {
+  changeMyPassword, getMyPreferences, saveMyPreferences, mfaSetup, mfaEnable, mfaDisable, signOutEverywhere,
+  getMyProfile, updateMyProfile, setStoredAuthUser, logoutUser
+} from '../../services/api';
+
+const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-indigo-500';
+const btnCls = 'px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold';
+const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
+const Field = ({ label, children }) => (<label className="block text-xs font-semibold text-slate-600 space-y-1"><span>{label}</span>{children}</label>);
 
 export default function UniversalAuthGateway() {
-  const [authMode, setAuthMode] = useState('password'); // 'password' or 'kiosk' or 'biometric'
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('MedLab2026!');
-  const [pin, setPin] = useState('');
-  const [loginState, setLoginState] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const say = (ok, text) => { setNotice({ ok, text }); setTimeout(() => setNotice(null), 8000); };
+  const [me, setMe] = useState(null);
+  const [profile, setProfile] = useState({});
+  const [pw, setPw] = useState({ current: '', next: '', again: '' });
+  const [prefs, setPrefs] = useState({ worklist_refresh_seconds: 5, high_contrast: false, audio_alerts: true, language: 'en', font_size: 'normal' });
+  const [setup, setSetup] = useState(null);
+  const [code, setCode] = useState('');
+  const [off, setOff] = useState({ password: '', code: '' });
 
-  const handlePasswordLogin = async (e) => {
+  const load = async () => {
+    const p = await getMyProfile();
+    if (p.success) { setMe(p.data); setProfile(p.data); }
+    const r = await getMyPreferences();
+    if (r.success) setPrefs((x) => ({ ...x, ...r.data }));
+  };
+  useEffect(() => { load(); }, []);
+
+  const endSession = async () => { setStoredAuthUser(null); window.location.reload(); };
+  const changePw = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setLoginState(null);
-    try {
-      const result = await loginUser(username, password);
-      if (result.success) {
-        setLoginState({
-          success: true,
-          message: `Authenticated as ${result.user.full_name} (${result.user.role}). Session active on ${result.user.assigned_branch?.name || 'Lahore Main Hub'}.`
-        });
-      } else {
-        setLoginState({
-          success: false,
-          message: result.error || 'Authentication rejected by security gateway.'
-        });
-      }
-    } catch (err) {
-      setLoginState({
-        success: false,
-        message: 'Could not contact authentication gateway.'
-      });
-    } finally {
-      setLoading(false);
-      setTimeout(() => setLoginState(null), 5000);
-    }
+    if (pw.next !== pw.again) return say(false, 'The new passwords do not match.');
+    const r = await changeMyPassword(pw.current, pw.next);
+    if (r.success) { say(true, r.data.message); setTimeout(endSession, 1500); } else say(false, r.error);
   };
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    const r = await updateMyProfile({ first_name: profile.first_name, last_name: profile.last_name, email: profile.email, phone_number: profile.phone_number });
+    r.success ? (setMe(r.data), say(true, 'Profile saved.')) : say(false, r.error);
+  };
+  const savePrefs = async () => { const r = await saveMyPreferences(prefs); r.success ? say(true, 'Preferences saved.') : say(false, r.error); };
+  const startMfa = async () => { const r = await mfaSetup(); r.success ? setSetup(r.data) : say(false, r.error); };
+  const enableMfa = async () => { const r = await mfaEnable(setup.pending, code); if (r.success) { say(true, 'Two-factor sign-in is on.'); setSetup(null); setCode(''); load(); } else say(false, r.error); };
+  const disableMfa = async () => { const r = await mfaDisable(off.password, off.code); if (r.success) { say(true, 'Two-factor sign-in is off.'); setOff({ password: '', code: '' }); load(); } else say(false, r.error); };
+  const everywhere = async () => { const r = await signOutEverywhere(); if (r.success) endSession(); else say(false, r.error); };
 
-  const handleKioskLogin = (digit) => {
-    if (pin.length < 4) {
-      const newPin = pin + digit;
-      setPin(newPin);
-      if (newPin.length === 4) {
-        setLoginState({
-          success: true,
-          message: 'Kiosk Fast PIN Verified! Technician bench session unlocked.'
-        });
-        setTimeout(() => {
-          setLoginState(null);
-          setPin('');
-        }, 3000);
-      }
-    }
-  };
-
-  const handleBiometricScan = () => {
-    setLoginState({
-      success: true,
-      message: 'Biometric Template Match Confirmed on Kiosk Secure Element. Bench unlocked.'
-    });
-    setTimeout(() => setLoginState(null), 3000);
-  };
+  const mfaOn = me && me.mfa_enabled !== undefined ? me.mfa_enabled : false;
 
   return (
-    <div className="max-w-xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="text-center space-y-1">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-teal-500 text-white font-black text-2xl shadow-lg shadow-teal-500/20 mb-2">
-          M
-        </div>
-        <h1 className="text-xl font-bold text-slate-900">Page 57: Universal Authentication & Kiosk Gateway</h1>
-        <p className="text-xs text-slate-500">
-          Argon2id Password Hashing | RFC 6238 MFA | Kiosk PIN 3-Fail Lockout Policy
-        </p>
-      </div>
-
-      {loginState && (
-        <div className={`p-4 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm animate-fade-in ${
-          loginState.success ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' : 'bg-rose-50 text-rose-800 border border-rose-300'
-        }`}>
-          {loginState.success ? <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" /> : <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0" />}
-          <span>{loginState.message}</span>
-        </div>
-      )}
-
-      {/* Auth Mode Tabs */}
-      <div className="flex bg-slate-200/80 p-1 rounded-xl text-xs font-semibold">
-        <button 
-          onClick={() => setAuthMode('password')}
-          className={`flex-1 py-2 rounded-lg transition-all ${authMode === 'password' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-        >
-          Staff Password & SSO
-        </button>
-        <button 
-          onClick={() => setAuthMode('kiosk')}
-          className={`flex-1 py-2 rounded-lg transition-all ${authMode === 'kiosk' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-        >
-          Bench Kiosk PIN
-        </button>
-        <button 
-          onClick={() => setAuthMode('biometric')}
-          className={`flex-1 py-2 rounded-lg transition-all ${authMode === 'biometric' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-        >
-          Biometric Gateway
-        </button>
-      </div>
-
-      {/* Password Mode */}
-      {authMode === 'password' && (
-        <form onSubmit={handlePasswordLogin} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-slate-700">Username / Employee ID</label>
-            <div className="relative">
-              <User className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-              <input 
-                type="text" 
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-teal-500 font-semibold"
-                placeholder="e.g. admin or EMP-01"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-slate-700">Password</label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-              <input 
-                type="password" 
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-teal-500 font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-            <span className="flex items-center gap-1 font-mono">
-              <Building2 className="w-3.5 h-3.5 text-teal-600" /> Branch: BR-01 (Lahore Hub)
-            </span>
-            <span className="text-teal-700 font-semibold">15m Idle Auto-Lock</span>
-          </div>
-
-          <button 
-            type="submit"
-            className="w-full py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5"
-          >
-            <span>Authenticate Session</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+    <div className="space-y-4 max-w-4xl">
+      {notice && (<div role="status" className={`p-3 border rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}>{notice.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}<span>{notice.text}</span></div>)}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form onSubmit={saveProfile} className="bg-white p-5 rounded-xl border shadow-sm space-y-3">
+          <h3 className="font-bold text-sm flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Profile</h3>
+          <div className="text-xs text-slate-500">{me?.username} | {me?.role} | Branch {me?.branch || '-'}. Role and employee ID are managed by administrators.</div>
+          <Field label="First name"><input className={inputCls} value={profile.first_name || ''} onChange={(e) => setProfile({ ...profile, first_name: e.target.value })} /></Field>
+          <Field label="Last name"><input className={inputCls} value={profile.last_name || ''} onChange={(e) => setProfile({ ...profile, last_name: e.target.value })} /></Field>
+          <Field label="Email"><input type="email" className={inputCls} value={profile.email || ''} onChange={(e) => setProfile({ ...profile, email: e.target.value })} /></Field>
+          <Field label="Phone"><input className={inputCls} value={profile.phone_number || ''} onChange={(e) => setProfile({ ...profile, phone_number: e.target.value })} /></Field>
+          <button className={btnCls}>Save profile</button>
         </form>
-      )}
 
-      {/* Kiosk Mode */}
-      {authMode === 'kiosk' && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 text-center">
-          <div className="text-xs text-slate-500">
-            Bench Kiosk Terminal (3-Fail Lockout Policy). Enter 4-Digit Station PIN:
-          </div>
+        <form onSubmit={changePw} className="bg-white p-5 rounded-xl border shadow-sm space-y-3">
+          <h3 className="font-bold text-sm flex items-center gap-2"><KeyRound className="w-4 h-4" /> Change password</h3>
+          <Field label="Current password"><input type="password" autoComplete="current-password" className={inputCls} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
+          <Field label="New password"><input type="password" autoComplete="new-password" className={inputCls} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+          <Field label="Repeat new password"><input type="password" autoComplete="new-password" className={inputCls} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
+          <p className="text-xs text-slate-500">You will be signed out and must sign in again.</p>
+          <button className={btnCls} disabled={!pw.current || !pw.next}>Change password</button>
+        </form>
 
-          <div className="flex justify-center gap-3 my-2">
-            {[0, 1, 2, 3].map(i => (
-              <div 
-                key={i} 
-                className={`w-10 h-12 rounded-xl border-2 flex items-center justify-center text-xl font-mono font-bold ${
-                  pin.length > i ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-slate-200 bg-slate-50'
-                }`}
-              >
-                {pin.length > i ? '*' : ''}
-              </div>
-            ))}
-          </div>
-
-          {/* Keypad */}
-          <div className="grid grid-cols-3 gap-2 max-w-[240px] mx-auto pt-2">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
-              <button 
-                key={num}
-                onClick={() => handleKioskLogin(String(num))}
-                className="py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-base transition-colors"
-              >
-                {num}
-              </button>
-            ))}
-            <button 
-              onClick={() => setPin('')}
-              className="py-3 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl text-xs"
-            >
-              Clear
-            </button>
-            <button 
-              onClick={() => handleKioskLogin('0')}
-              className="py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-base"
-            >
-              0
-            </button>
-            <button 
-              onClick={() => handleKioskLogin('9')}
-              className="py-3 bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold rounded-xl text-xs"
-            >
-              Enter
-            </button>
-          </div>
+        <div className="bg-white p-5 rounded-xl border shadow-sm space-y-3">
+          <h3 className="font-bold text-sm flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> Two-factor sign-in (authenticator app)</h3>
+          {!mfaOn && !setup && <button className={btnCls} onClick={startMfa}>Set up</button>}
+          {setup && (<div className="space-y-2 text-xs">
+            <div>Add this key to your authenticator app (Google Authenticator, Microsoft Authenticator or similar):</div>
+            <code className="block p-2 bg-slate-100 rounded break-all">{setup.secret}</code>
+            <a className="underline text-indigo-700" href={setup.uri}>Open in authenticator app</a>
+            <Field label="Enter the 6-digit code it shows"><input inputMode="numeric" maxLength={6} className={inputCls} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></Field>
+            <div className="flex gap-2"><button className={btnCls} disabled={code.length !== 6} onClick={enableMfa}>Turn on</button><button className={ghostCls} onClick={() => setSetup(null)}>Cancel</button></div></div>)}
+          {mfaOn && (<div className="space-y-2 text-xs"><div className="font-semibold text-emerald-700">Two-factor sign-in is on.</div>
+            <Field label="Password to turn it off"><input type="password" className={inputCls} value={off.password} onChange={(e) => setOff({ ...off, password: e.target.value })} /></Field>
+            <Field label="Current 6-digit code"><input inputMode="numeric" maxLength={6} className={inputCls} value={off.code} onChange={(e) => setOff({ ...off, code: e.target.value.replace(/\D/g, '') })} /></Field>
+            <button className={ghostCls} disabled={!off.password || off.code.length !== 6} onClick={disableMfa}>Turn off</button></div>)}
         </div>
-      )}
 
-      {/* Biometric Mode */}
-      {authMode === 'biometric' && (
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6 text-center">
-          <div className="inline-flex p-6 rounded-full bg-teal-50 text-teal-600 border-2 border-teal-200 animate-pulse cursor-pointer" onClick={handleBiometricScan}>
-            <Fingerprint className="w-16 h-16" />
-          </div>
-
-          <div className="space-y-1">
-            <h3 className="font-bold text-slate-900 text-sm">Optical Fingerprint Sensor Active</h3>
-            <p className="text-xs text-slate-500">
-              Place enrolled finger on USB scanner or tap above to simulate ISO 19794 template match.
-            </p>
-          </div>
-
-          <div className="p-3 bg-slate-50 rounded-lg text-slate-500 text-[11px] font-mono">
-            Security Guarantee: Raw biometric images never leave hardware secure element; SHA-256 template verified locally.
-          </div>
+        <div className="bg-white p-5 rounded-xl border shadow-sm space-y-3">
+          <h3 className="font-bold text-sm">Display and alerts</h3>
+          <Field label="Worklist refresh"><select className={inputCls} value={prefs.worklist_refresh_seconds} onChange={(e) => setPrefs({ ...prefs, worklist_refresh_seconds: Number(e.target.value) })}><option value={5}>Every 5 seconds</option><option value={30}>Every 30 seconds</option><option value={0}>Manual</option></select></Field>
+          <Field label="Language"><select className={inputCls} value={prefs.language} onChange={(e) => setPrefs({ ...prefs, language: e.target.value })}><option value="en">English</option><option value="ur">Urdu</option></select></Field>
+          <Field label="Text size"><select className={inputCls} value={prefs.font_size} onChange={(e) => setPrefs({ ...prefs, font_size: e.target.value })}><option value="normal">Normal</option><option value="large">Large</option></select></Field>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!prefs.high_contrast} onChange={(e) => setPrefs({ ...prefs, high_contrast: e.target.checked })} /> High contrast critical colours</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!prefs.audio_alerts} onChange={(e) => setPrefs({ ...prefs, audio_alerts: e.target.checked })} /> Sound for incoming STAT samples</label>
+          <button className={btnCls} onClick={savePrefs}>Save preferences</button>
         </div>
-      )}
+      </div>
+      <div className="bg-white p-5 rounded-xl border shadow-sm flex items-center justify-between">
+        <div><h3 className="font-bold text-sm">Sign out of every device</h3><p className="text-xs text-slate-500">Ends all your sessions, including this one.</p></div>
+        <button className={ghostCls} onClick={everywhere}><LogOut className="inline w-3.5 h-3.5 mr-1" />Sign out everywhere</button>
+      </div>
     </div>
   );
 }
-
