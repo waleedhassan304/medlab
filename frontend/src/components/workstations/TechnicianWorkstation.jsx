@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Activity, Clock, ScanLine, ListChecks, FlaskConical, Ban, PhoneCall, CheckCircle2, AlertTriangle, Save } from 'lucide-react';
 import {
@@ -131,11 +132,12 @@ export default function TechnicianWorkstation() {
 
   const tabs = [['dashboard', Activity, 'Page 20: Shift Dashboard'], ['shift', Clock, 'Pages 19 and 26: Shift'], ['accession', ScanLine, 'Page 21: Accessioning'],
     ['worklist', ListChecks, 'Page 22: Worklist'], ['entry', FlaskConical, 'Page 23: Result Entry'], ['qc', Activity, 'Page 24: QC'], ['critical', PhoneCall, 'Page 27: Critical Values']];
+  const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
   const lastQc = qc[0];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+      <div className={hosted ? 'hidden' : "flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold"}>
         {tabs.map(([id, Icon, label]) => (
           <button key={id} onClick={() => setTab(id)} className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><Icon className="w-4 h-4" /> {label}</button>
         ))}
