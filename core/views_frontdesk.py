@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.shifts.assignment import name_of
 from apps.accounts.permissions import RoleAccess
 from apps.clinical.models import DiagnosticOrder, OrderStatus, Specimen, SpecimenStatus
 from apps.compliance.audit import log_action
@@ -71,6 +72,7 @@ class CollectionQueueView(DeskView):
             rows.append({'specimen_id': s.id, 'barcode': s.barcode, 'token': tokens.get(o.id, '-'), 'priority': o.priority,
                          'patient': o.patient.full_name, 'age': o.patient.age_years, 'sex': o.patient.gender,
                          'order_number': o.order_number, 'tests': [p.name for p in o.profiles.all()], 'tube_type': s.tube_type,
+                         'assigned_phlebotomist': name_of(o.assigned_phlebotomist), 'mine': o.assigned_phlebotomist_id == request.user.id,
                          'wait_minutes': int((now - o.created_at).total_seconds() // 60)})
         pr = {'STAT': 0, 'URGENT': 1, 'ROUTINE': 2}
         rows.sort(key=lambda r: (pr.get(r['priority'], 3), -r['wait_minutes']))
