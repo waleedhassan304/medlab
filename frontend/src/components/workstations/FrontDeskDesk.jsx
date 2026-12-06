@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import { CheckCircle2, AlertTriangle, Printer, Save } from 'lucide-react';
 import {
   getDeskDashboard, getCollectionQueue, collectSpecimenAtDesk, getReceipt, getReadyReports, logReportPickup,
-  getDuesLedger, collectPatientDues, getReconciliation, closeCashDay
+  getDuesLedger, collectPatientDues, getReconciliation, closeCashDay, getHomeVisits, assignHomeVisit
 } from '../../services/api';
 
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-purple-500';
@@ -31,6 +31,7 @@ export default function FrontDeskDesk() {
   const [lines, setLines] = useState({});
   const [receipt, setReceipt] = useState(null);
   const [rec, setRec] = useState(null);
+  const [home, setHome] = useState(null);
   const [counts, setCounts] = useState({});
   const [coins, setCoins] = useState('');
   const [bag, setBag] = useState('');
@@ -45,6 +46,7 @@ export default function FrontDeskDesk() {
     if (tab === 'dashboard') getDeskDashboard().then((r) => (r.success ? setDash(r.data) : say(false, r.error)));
     if (tab === 'collection') loadQueue();
     if (tab === 'pickup') loadReports('');
+    if (tab === 'home') getHomeVisits().then((r) => (r.success ? setHome(r.data) : say(false, r.error)));
     if (tab === 'dues') loadDues();
     if (tab === 'cash') loadRec();
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,7 +75,7 @@ export default function FrontDeskDesk() {
     r.success ? (say(true, r.data.incident_number ? `Drawer closed with variance. Incident ${r.data.incident_number} raised.` : 'Drawer closed and locked.'), loadRec()) : say(false, r.error);
   };
 
-  const tabs = [['dashboard', 'Page 28: Overview'], ['collection', 'Page 34: Collection Room'], ['pickup', 'Page 35: Report Pickup'], ['dues', 'Pages 33 and 36: Dues & Receipts'], ['cash', 'Page 37: Cash Close']];
+  const tabs = [['dashboard', 'Page 28: Overview'], ['collection', 'Page 34: Collection Room'], ['home', 'Page 34: Home Visits'], ['pickup', 'Page 35: Report Pickup'], ['dues', 'Pages 33 and 36: Dues & Receipts'], ['cash', 'Page 37: Cash Close']];
 
   return (
     <div className="space-y-4">
@@ -108,6 +110,14 @@ export default function FrontDeskDesk() {
         </div>
       )}
 
+      {tab === 'home' && home && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+          <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Slot</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Address</th><th className="py-2 px-3">Status</th><th className="py-2 px-3">Phlebotomist</th></tr></thead>
+            <tbody className="divide-y">{home.visits.length === 0 && <tr><td colSpan={5} className="py-4 text-center text-slate-400">No home visits booked.</td></tr>}
+              {home.visits.map((v) => (<tr key={v.id}><td className="py-2 px-3">{new Date(v.slot).toLocaleString()}</td><td className="py-2 px-3 font-bold">{v.patient} <span className="font-mono text-slate-400">{v.phone}</span></td><td className="py-2 px-3">{v.address}</td><td className="py-2 px-3">{v.status}</td>
+                <td className="py-2 px-3">{['REQUESTED', 'ASSIGNED'].includes(v.status) ? (<select aria-label={`Assign visit ${v.id}`} className={inputCls} value={v.phlebotomist_id || ''} onChange={async (e) => { const r = await assignHomeVisit(v.id, e.target.value); if (r.success) { say(true, 'Phlebotomist assigned.'); const h = await getHomeVisits(); if (h.success) setHome(h.data); } else say(false, r.error); }}><option value="">Assign...</option>{home.phlebotomists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>) : (v.phlebotomist || '-')}</td></tr>))}</tbody></table>
+        </div>
+      )}
       {tab === 'pickup' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
           <div className="flex gap-2 items-end"><Field label="Search name, MR number or order"><input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadReports(q)} /></Field><button className={btnCls} onClick={() => loadReports(q)}>Search</button></div>
