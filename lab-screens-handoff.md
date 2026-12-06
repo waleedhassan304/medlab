@@ -45,6 +45,7 @@ Phase | Scope | Status
 24 | Patient and Phlebotomist (44-48, 53-54) | Done (API smoke tested, 21 new Django tests; no browser click-through, no real device GPS test)
 25 | Corporate finance, auth/settings, offline, public verify (55, 57-60) | Done (API smoke tested, 47 new Django tests, 164 in total; no browser click-through)
 26 | Full role regression, browser click-through, final handover | Done
+27 | Hardening and form-level browser tests | Done
 
 ## How a phase is built
 1. Spec folder `.kiro/specs/lab-screens-NN-name/{requirements,design,tasks}.md`. Approval gates apply unless the user waives them.
@@ -153,3 +154,10 @@ Known risks (carry forward):
 5. `apps/accounts/management/commands/seed_data.py` is an older duplicate of `core/management/commands/seed_data.py` and is never run. Delete it when convenient.
 6. Redis holds lockout counters, throttles and the maintenance switch. Flushing it resets them.
 7. The legacy scripts in `tests/` named in `docs/RUNBOOK.md` give false assurance. Remove or rewrite them.
+
+### Phase 27 (hardening and form tests)
+Done: see `.kiro/specs/lab-screens-27-hardening/`. Closed risks 3 (POS number collisions), 4 (discount ceiling exposed) and 5 (duplicate seed file) from the phase 26 list.
+Real bug found by typing into the front desk form: registering a patient returned HTTP 500 whenever any patient had ever been deleted (MR number came from a row count in three places). Fixed in `Patient.save`.
+Browser form tests: `cd tests/ui; npm run forms` (7 scenarios, they clean up after themselves). Registration is rate limited to 10 per hour per address, if that test fails with "registration rejected" clear the cache (`docker compose exec web python manage.py shell -c "from django.core.cache import cache; cache.clear()"`).
+Totals now: 169 Django tests, 38 lifecycle checks, about 160 navigation clicks, 7 form scenarios.
+Still open: risks 1 and 2 of the phase 26 list (forms for signing, cash close, B2B payment, QC and the rider app only tested by API, real GPS, email, authenticator app and phone layout never tried), risks 6 and 7 (Redis state, legacy `tests/` scripts that print success without calling the API).
