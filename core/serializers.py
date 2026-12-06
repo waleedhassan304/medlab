@@ -58,6 +58,13 @@ class ProfileSerializer(serializers.ModelSerializer):
         model = Profile
         fields = '__all__'
 
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        request = self.context.get('request')
+        if request is not None and getattr(request.user, 'role', None) in ('REFERRING_DOCTOR', 'PATIENT'):
+            data.pop('max_discount_percentage', None)  # internal pricing policy
+        return data
+
 class PatientSerializer(serializers.ModelSerializer):
     mr_number = serializers.CharField(required=False, allow_blank=True)
     registered_branch = serializers.PrimaryKeyRelatedField(required=False, queryset=Branch.objects.all(), allow_null=True)
@@ -67,12 +74,9 @@ class PatientSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def create(self, validated_data):
-        if not validated_data.get('mr_number'):
-            count = Patient.objects.count() + 1
-            validated_data['mr_number'] = f"MR-{count:06d}"
         if not validated_data.get('registered_branch'):
             validated_data['registered_branch'] = Branch.objects.first()
-        return super().create(validated_data)
+        return super().create(validated_data)  # the model assigns the MR number
 
 class ResultSerializer(serializers.ModelSerializer):
     analyte_name = serializers.CharField(source='analyte.name', read_only=True)
