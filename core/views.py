@@ -28,6 +28,8 @@ from apps.catalog.models import ReferenceInterval
 from apps.finance.models import DoctorCommissionRule
 from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
+from apps.shifts.rules import validate_shift
+from apps.finance.models import Payment as _Payment
 from apps.clinical.tasks import generate_patient_report_pdf, calculate_doctor_commission_task
 
 User = get_user_model()
@@ -709,8 +711,33 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST', 'PATIENT']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']
+    action_roles = {'collect': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']}
     branch_field = 'branch'
     patient_field = 'patient__user_account'
+
+    @action(detail=True, methods=['post'])
+    def collect(self, request, pk=None):
+        """Pages 12 and 36: record a payment against an open invoice."""
+        inv = self.get_object()
+        try:
+            amount = Decimal(str(request.data.get('amount')))
+        except Exception:
+            return Response({"error": "amount must be a number."}, status=status.HTTP_400_BAD_REQUEST)
+        method = request.data.get('payment_method', PaymentMethod.CASH)
+        if method not in PaymentMethod.values:
+            return Response({"error": "Unknown payment method."}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            inv = Invoice.objects.select_for_update().get(pk=inv.pk)
+            if amount <= 0 or amount > inv.dues_amount:
+                return Response({"error": f"Amount must be between 0.01 and the outstanding PKR {inv.dues_amount}."}, status=status.HTTP_400_BAD_REQUEST)
+            _Payment.objects.create(invoice=inv, amount=amount, payment_method=method,
+                                    transaction_reference=str(request.data.get('transaction_reference', ''))[:100] or None)
+            inv.paid_amount += amount
+            inv.dues_amount -= amount
+            inv.is_fully_paid = inv.dues_amount <= 0
+            inv.save(update_fields=['paid_amount', 'dues_amount', 'is_fully_paid'])
+            log_action(request, 'invoice.collect', inv, {'amount': str(amount), 'method': method})
+        return Response({"status": "SUCCESS", "invoice_number": inv.invoice_number, "paid_amount": float(inv.paid_amount), "dues_amount": float(inv.dues_amount)})
 
 class PaymentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Payment.objects.all().order_by('-created_at')
@@ -727,9 +754,22 @@ class DoctorCommissionEntryViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'REFERRING_DOCTOR']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']
-    action_roles = {'settle_payout': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']}
+    action_roles = {'settle_payout': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE'], 'summary': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']}
     branch_field = 'invoice__branch'
     doctor_field = 'doctor'
+
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """Page 13: totals per doctor and month, split earned, settled and pending."""
+        from django.db.models.functions import TruncMonth
+        rows = self.get_queryset().annotate(month=TruncMonth('created_at')).values('doctor_id', 'doctor__first_name', 'doctor__last_name', 'doctor__username', 'month').annotate(
+            earned=models.Sum('commission_earned'), billed=models.Sum('billed_amount'), entries=models.Count('id'),
+            settled=models.Sum('commission_earned', filter=models.Q(is_settled=True))).order_by('-month', 'doctor__first_name')
+        return Response([{
+            'doctor_id': r['doctor_id'], 'doctor': (f"{r['doctor__first_name']} {r['doctor__last_name']}".strip() or r['doctor__username']),
+            'month': r['month'].strftime('%Y-%m'), 'entries': r['entries'], 'billed': float(r['billed'] or 0),
+            'earned': float(r['earned'] or 0), 'settled': float(r['settled'] or 0),
+            'pending': float((r['earned'] or 0) - (r['settled'] or 0))} for r in rows])
 
     @action(detail=True, methods=['post'])
     def settle_payout(self, request, pk=None):
@@ -750,7 +790,55 @@ class ShiftRosterViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN']
+    action_roles = {'week': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH], 'publish_week': ['SUPER_ADMIN', 'LAB_ADMIN']}
     branch_field = 'branch'
+
+    def _checked(self, serializer):
+        data = serializer.validated_data
+        inst = serializer.instance
+        staff = data.get('staff_member', getattr(inst, 'staff_member', None))
+        date = data.get('date', getattr(inst, 'date', None))
+        shift_type = data.get('shift_type', getattr(inst, 'shift_type', None))
+        user = self.request.user
+        branch = data.get('branch') if is_super(user) else user.assigned_branch
+        branch = branch or getattr(inst, 'branch', None) or user.assigned_branch
+        if staff.assigned_branch_id != getattr(branch, 'id', None):
+            raise ValidationError({"error": "Staff member belongs to another branch."})
+        errors = validate_shift(staff, date, shift_type, exclude_id=getattr(inst, 'pk', None))
+        if errors:
+            raise ValidationError({"error": errors})
+        return branch
+
+    def perform_create(self, serializer):
+        branch = self._checked(serializer)
+        obj = serializer.save(branch=branch, is_published=False)
+        log_action(self.request, 'shift.create', obj, {'date': str(obj.date), 'type': obj.shift_type})
+
+    def perform_update(self, serializer):
+        branch = self._checked(serializer)
+        obj = serializer.save(branch=branch)
+        log_action(self.request, 'shift.update', obj, {'date': str(obj.date), 'type': obj.shift_type})
+
+    def perform_destroy(self, instance):
+        log_action(self.request, 'shift.delete', instance, {'date': str(instance.date)})
+        instance.delete()
+
+    @action(detail=False, methods=['get'])
+    def week(self, request):
+        start = datetime.date.fromisoformat(request.query_params['start']) if request.query_params.get('start') else timezone.localdate() - datetime.timedelta(days=timezone.localdate().weekday())
+        qs = self.get_queryset().filter(date__range=(start, start + datetime.timedelta(days=6))).order_by('staff_member__first_name', 'date')
+        return Response({'start': start, 'shifts': ShiftRosterSerializer(qs, many=True).data})
+
+    @action(detail=False, methods=['post'])
+    def publish_week(self, request):
+        try:
+            start = datetime.date.fromisoformat(request.data.get('start'))
+        except (TypeError, ValueError):
+            return Response({"error": "start (YYYY-MM-DD) is required."}, status=status.HTTP_400_BAD_REQUEST)
+        qs = self.get_queryset().filter(date__range=(start, start + datetime.timedelta(days=6)), is_published=False)
+        n = qs.update(is_published=True)
+        log_action(request, 'shift.publish_week', 'ShiftRoster', {'start': str(start), 'shifts': n})
+        return Response({"status": "SUCCESS", "published": n})
 
 class QualityControlRunViewSet(viewsets.ModelViewSet):
     queryset = QualityControlRun.objects.all().order_by('-created_at')
@@ -765,7 +853,25 @@ class AdverseIncidentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST', 'PHLEBOTOMIST']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
+    action_roles = {'resolve': ['SUPER_ADMIN', 'LAB_ADMIN']}
     branch_field = 'branch'
+
+    def perform_create(self, serializer):
+        branch = serializer.validated_data.get('branch') if is_super(self.request.user) else self.request.user.assigned_branch
+        obj = serializer.save(branch=branch, reported_by=self.request.user)
+        log_action(self.request, 'incident.create', obj, {'severity': obj.severity})
+
+    @action(detail=True, methods=['post'])
+    def resolve(self, request, pk=None):
+        inc = self.get_object()
+        rca = request.data.get('root_cause_analysis', inc.root_cause_analysis)
+        capa = request.data.get('capa_plan', inc.capa_plan)
+        if not rca or not capa:
+            return Response({"error": "Root cause analysis and CAPA plan are required to close an incident."}, status=status.HTTP_400_BAD_REQUEST)
+        inc.root_cause_analysis, inc.capa_plan, inc.is_resolved = rca, capa, True
+        inc.save(update_fields=['root_cause_analysis', 'capa_plan', 'is_resolved'])
+        log_action(request, 'incident.resolve', inc)
+        return Response({"status": "SUCCESS", "incident_number": inc.incident_number})
 
 
 
