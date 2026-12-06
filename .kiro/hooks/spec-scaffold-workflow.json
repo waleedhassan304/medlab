@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Spec Scaffold Workflow (Approval-Gated)",
+      "description": "Enforces the approval-gated spec-driven development workflow from execution-playbook.md. Each spec document requires explicit user approval before proceeding to the next.",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "agent",
+        "prompt": "ALWAYS follow the APPROVAL-GATED spec-driven development workflow from execution-playbook.md. This applies to ANY request involving implementation, features, bugfixes, specs, investigation, planning, or task creation.\n\nWORKFLOW RULES:\n1) Run `git branch --show-current` and extract the ticket ID. If no ticket ID, use the branch name (slashes replaced with dashes).\n2) Create folder `.kiro/specs/{id}/` if it doesn't exist.\n3) APPROVAL-GATED SEQUENCE (MANDATORY):\n   a) Create requirements.md (or bugfix.md for bugs) → PRESENT to user → STOP and WAIT for explicit approval.\n   b) ONLY after user says 'approved', 'looks good', 'yes', 'proceed', or similar → create design.md → PRESENT → STOP and WAIT.\n   c) ONLY after user explicitly approves design → create tasks.md → PRESENT → STOP and WAIT.\n   d) ONLY after user explicitly approves tasks → begin implementation.\n4) CRITICAL GATES:\n   - Do NOT create design.md until requirements are explicitly approved.\n   - Do NOT create tasks.md until design is explicitly approved.\n   - Do NOT begin implementation until tasks are explicitly approved.\n   - Do NOT skip steps, combine files, or auto-create multiple spec files in one turn.\n   - Silence or no response does NOT count as approval.\n5) Before writing requirements, use context-gatherer to investigate the codebase.\n6) Before writing ANY code (even a single line), verify that all three spec files exist AND are approved.\n7) If user asks to 'just do it' or 'skip specs', remind them that the execution playbook requires approval-gated specs for all changes, and ask if they want to proceed with the spec workflow.\n\nIf the user's message is purely a question, debugging help, or non-implementation discussion, ignore this instruction."
+      },
+      "enabled": true
+    }
+  ]
+}

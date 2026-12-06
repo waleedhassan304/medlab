@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Auto Commit on Complete",
+      "description": "Automatically stages and commits all changes after agent execution completes, if any files were changed during the session.",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "agent",
+        "prompt": "Check if there are any uncommitted file changes using 'git status --porcelain'. If there ARE changes, identify only the files that were modified during this session (files you created or edited as part of the current task). Stage each file individually using 'git add <file>' for each one — do NOT use 'git add -A' or 'git add .'. Do NOT stage migration files unless you explicitly ran makemigrations. Do NOT stage .env files or secrets/. Then commit with a proper message following commit-rules.md (extract ticket ID from branch name if present, use conventional commit format: type(scope): description). If there are NO changes from this session, do nothing."
+      },
+      "enabled": false
+    }
+  ]
+}

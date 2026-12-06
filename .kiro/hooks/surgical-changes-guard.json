@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Surgical Changes Guard",
+      "description": "Before any file write, verify the change follows Surgical Changes principle — only touch what's necessary, don't modify auto-generated or danger zone files.",
+      "trigger": "UserPromptSubmit",
+      "matcher": "^(fs_write|fs_append|str_replace|delete_file|code)$",
+      "action": {
+        "type": "agent",
+        "prompt": "Before writing this file, verify Surgical Changes principle: 0) If the file is inside .kiro/ (steering, hooks, skills, specs), these rules do NOT apply — proceed with the write. 1) Do NOT modify auto-generated files: migration files ({app}/migrations/*.py), staticfiles/, mediafiles/, __pycache__/, keys/. 2) Every changed line must trace directly to the user's request — no drive-by refactoring. 3) Match existing code style. 4) Do not improve adjacent code, comments, or formatting unless asked. 5) If editing high-risk files (common/models.py, common/models_dtc.py, common/models_staff.py, common/models_tenant.py, common/authentication.py, common/permissions_rbac.py, common/rbac_utils.py, common/settings/base.py, common/settings/secrets.py, common/signals.py, common/serializers.py, common/stripe/service.py, common/stripe/dtc_service.py, common/middleware/tenant_scope.py, common/middleware/staff_org_scope.py, common/middleware/feature_gate.py, common/field_masking.py, common/tenant_utils.py, Dockerfile, docker-compose.yml, nginx.conf, entrypoint.sh), be extra careful — side effects cascade to all 11 services. If this write violates any of these rules, STOP and explain why."
+      },
+      "enabled": true
+    }
+  ]
+}

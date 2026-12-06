@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Think Before Coding",
+      "description": "On every new prompt, remind the agent to list assumptions, surface ambiguities, and present tradeoffs before writing any code.",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "agent",
+        "prompt": "Before writing any code, follow the Think Before Coding principle: 1) List your assumptions explicitly. 2) If the request is ambiguous, ask for clarification. 3) If multiple approaches exist, briefly present tradeoffs. 4) Confirm which parts of the system are affected. 5) Only proceed to implementation after this thinking step."
+      },
+      "enabled": true
+    }
+  ]
+}

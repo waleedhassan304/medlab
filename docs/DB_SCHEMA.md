@@ -1,0 +1,67 @@
+# MedLab LIMS Database Schema
+
+Database: PostgreSQL 16. Models live in `apps/<app>/models.py`. Migrations are generated with `makemigrations`, never hand-edited.
+Section 1 is the current schema (read from the models on `main`, commit 71f6590). Section 2 lists the only additions planned, each tied to a spec page. Update this file in the same commit as any model change.
+
+## 1. Current schema
+
+### accounts
+`User` (extends `AbstractUser`)
+- role (`RoleChoices`, default TECHNICIAN), employee_id (unique, null), cnic, council_registration_number, phone_number
+- assigned_branch FK `branches.Branch` (SET_NULL), is_mfa_enforced, digital_signature (image)
+
+### branches
+`Branch`: code (unique), name, branch_type, city, address, phone, email, phc_license_number, phc_license_expiry, daily_capacity, is_active, created_at
+
+### catalog
+- `Department`: name (unique), code (unique), description, head_of_department FK User
+- `Profile` (orderable test or panel): code (unique), name, department FK, standard_price, max_discount_percentage, loinc_code, specimen_type, turnaround_minutes, is_auto_verify, is_active
+- `Analyte`: profile FK (null), department FK, code (unique), name, unit, loinc_code, decimal_precision, default_price, delta_check_threshold, delta_timeframe_hours
+- `ReferenceInterval`: analyte FK, gender, age_min_years, age_max_years, normal_low/high, critical_low/high, text_range
+
+### clinical
+- `Patient`: mr_number (unique), full_name, father_or_husband_name, gender, date_of_birth, age_years, cnic (indexed), phone_number (indexed), secondary_phone, email, address, city, known_allergies, clinical_history, registered_branch FK, user_account 1:1 User (portal login), created_at
+- `DiagnosticOrder`: order_number (unique), patient FK, branch FK, referring_doctor FK User, doctor_name_free_text, priority, status, clinical_notes, icd10_code, profiles M2M, analytes M2M, order_items_json, total_amount, discount_amount, net_payable, created_at
+- `Specimen`: barcode (unique), order FK, tube_type, department FK, collector FK User, collected_at, received_at_bench, technician_receiver FK User, status, rejection_reason, rejection_code
+- `Result`: specimen FK, analyte FK, measured_value, numeric_value, unit, reference_range_display, is_critical_high, is_critical_low, is_abnormal, delta_flag, delta_previous_value, technician FK, verified_by FK, verified_at, created_at
+
+### finance
+- `Invoice`: invoice_number (unique), order 1:1 DiagnosticOrder, patient FK, branch FK, cashier FK, gross_amount, discount_amount, discount_reason, net_amount, paid_amount, dues_amount, is_fully_paid, created_at
+- `Payment`: invoice FK, amount, payment_method, transaction_reference, created_at
+- `DoctorCommissionRule`: doctor FK, rule_type, percentage_rate, flat_fee_per_profile, minimum_invoice_threshold, is_active
+- `DoctorCommissionEntry`: doctor FK, order FK, invoice FK, billed_amount, commission_earned, is_settled, settlement_reference, created_at
+
+### shifts
+- `ShiftRoster`: staff_member FK, branch FK, department FK, date (indexed), shift_type, bench_name, is_published
+- `ShiftAttendance`: roster 1:1, clock_in_time, clock_out_time, is_late, overtime_hours, handover_notes
+
+### compliance
+- `QualityControlRun`: analyte FK, control_lot_number, control_level, target_mean, standard_deviation, measured_value, z_score, westgard_rule_evaluation, is_in_control, technician FK, corrective_action, created_at
+- `AdverseIncident`: incident_number (unique), branch FK, severity, title, description, immediate_action_taken, root_cause_analysis, capa_plan, reported_by FK, is_resolved, created_at
+
+### Relationships
+```
+Branch 1-* User(assigned_branch), Patient, DiagnosticOrder, Invoice, ShiftRoster, AdverseIncident
+Patient 1-* DiagnosticOrder 1-1 Invoice 1-* Payment
+DiagnosticOrder 1-* Specimen 1-* Result *-1 Analyte *-1 Profile *-1 Department
+Invoice + DiagnosticOrder + doctor(User) -> DoctorCommissionEntry
+ShiftRoster 1-1 ShiftAttendance
+```
+
+## 2. Planned additions (only where a spec page has no storage)
+Nothing here exists yet. Each item is created in the phase named, and only if the Phase 18 audit confirms the page cannot be served by current tables. Anything computable from existing rows (analytics, P&L, dues ledger, biomarker trends, B2B statements) gets a query, not a table.
+
+Table or field | Phase | Page | Why it is needed
+---|---|---|---
+`AuditLog`: actor FK, branch FK null, action, entity_type, entity_id, detail JSON, created_at. Insert only, no update or delete. | 19 | 6 | No immutable history exists.
+`InventoryItem`: branch FK, name, sku, unit, quantity, reorder_level, expiry_date, requires_cold_chain | 20 | 17 | No stock data.
+`DailyCashClose`: branch FK, cashier FK, date, expected_amount, counted_amount, variance, closed_at. Unique on (branch, cashier, date). | 20 | 11, 37 | Reconciliation must be stored once closed.
+`PayoutBatch`: reference (unique), created_by FK, total_amount, status, created_at. Plus nullable `DoctorCommissionEntry.payout_batch` FK. | 20 | 14 | Bulk settlement needs a batch record. `settlement_reference` stays for single settles.
+`CriticalNotification`: result FK, notified_user FK, notified_by FK, method, read_back_confirmed, created_at | 21 | 27, 52 | Legal record of critical value calls.
+`DiagnosticOrder.narrative_report` (text, blank) | 23 | 51 | Narrative and histopathology text. One field, not a table.
+`HomeCollectionRequest`: patient FK, address, scheduled_slot, phlebotomist FK null, status, latitude, longitude, created_at | 24 | 45, 46, 53 | Home sampling booking and tracking.
+`CorporateClient`: name, client_type, credit_limit, contact_email, is_active. Plus nullable `Invoice.corporate_client` FK. | 25 | 55 | B2B billing. Reuses `Invoice`, no second invoice table.
+`User.preferences` (JSON, default dict) | 25 | 58 | Settings and language, no per-setting columns.
+`DiagnosticOrder.report_hash` (char 64, blank), set when signed | 25 | 60 | Public QR verification. Skipped if the code already stores a hash.
+
+Out of scope for new tables: rejection and redraw (use `Specimen.status` and `rejection_*`), shift handover (`ShiftAttendance.handover_notes`), PHC hub (`Branch.phc_*`), commission rules UI (`DoctorCommissionRule`), HL7 hub (no storage, logs only).

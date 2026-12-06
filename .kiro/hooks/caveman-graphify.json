@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Caveman + Graphify",
+      "description": "Combined credit-saving hook: use graphify knowledge graph before reading source files, targeted reads only, batch parallel tool calls, no narration.",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "agent",
+        "prompt": "Caveman mode � apply this to every action in this session: (1) Check graphify-out/GRAPH_REPORT.md before reading any source files. Use the god nodes list to find the most connected abstractions, and use community numbers to scope your file reads. Only open raw files after the graph has pointed you to the specific file you need. (2) Read only the specific files the graph points you to � no speculative reads. (3) Use grepSearch + targeted line ranges instead of reading whole files � never read common/models.py in full. (4) Batch all independent tool calls in parallel. (5) No narration, no summaries � just do the work and report errors only."
+      },
+      "enabled": true
+    }
+  ]
+}

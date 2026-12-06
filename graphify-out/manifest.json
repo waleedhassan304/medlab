@@ -1,0 +1,1512 @@
+{
+  ".kiro/hooks/auto-commit-on-complete.json": {
+    "mtime": 1795859989.1252954,
+    "ast_hash": "612f660cb90c09973603770bfb2de3cc",
+    "semantic_hash": ""
+  },
+  ".kiro/hooks/caveman-graphify.json": {
+    "mtime": 1785331148.599231,
+    "ast_hash": "72d0da4619a3eefe4e55233015e261cf",
+    "semantic_hash": ""
+  },
+  ".kiro/hooks/ponytail.json": {
+    "mtime": 1795859902.8471608,
+    "ast_hash": "1010d4c101f0ff6b2a1050408e370014",
+    "semantic_hash": ""
+  },
+  ".kiro/hooks/simplicity-and-exclusions.json": {
+    "mtime": 1795859989.1263092,
+    "ast_hash": "5cc43d403bdf47ab31570d3c828cb9b7",
+    "semantic_hash": ""
+  },
+  ".kiro/hooks/spec-scaffold-workflow.json": {
+    "mtime": 1785331148.6002302,
+    "ast_hash": "2c4921e0c8d05b82fed3b8f10b693e9d",
+    "semantic_hash": ""
+  },
+  ".kiro/hooks/surgical-changes-guard.json": {
+    "mtime": 1795859989.1282487,
+    "ast_hash": "d9ab5435c797cb9c1d993c13463e70f0",
+    "semantic_hash": ""
+  },
+  ".kiro/hooks/think-before-coding.json": {
+    "mtime": 1785331148.6002302,
+    "ast_hash": "ca87d79a3fcca06ba7caf5510cf6465d",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-batch-ingestion/tasks.meta.json": {
+    "mtime": 1788095766.7955916,
+    "ast_hash": "89ff04a2d2a2d6a2a1e4c57da6a33c2e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-course-module-models/tasks.meta.json": {
+    "mtime": 1793271918.554536,
+    "ast_hash": "99b46804dd8188383ed3bec08c1ffd8a",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-remove-ai-ingestion/tasks.meta.json": {
+    "mtime": 1793260458.509374,
+    "ast_hash": "5bebf82ab7a17526e992b009198fc8eb",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/deferred-index-push/tasks.meta.json": {
+    "mtime": 1788259138.3474286,
+    "ast_hash": "f058c8829c835e5ab988029f98e69c16",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/first-login-password-setup/tasks.meta.json": {
+    "mtime": 1793185584.2267313,
+    "ast_hash": "a03e338337e28ea5284d65d878d358a9",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/gcs-full-mirror-sync/tasks.meta.json": {
+    "mtime": 1788347127.0020573,
+    "ast_hash": "9f240998344dcf210590408977d7cdc6",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/organizations/tasks.meta.json": {
+    "mtime": 1793197534.465047,
+    "ast_hash": "8f4c288de0a005e6c3588c898547c2a0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/rag-recommender-query/tasks.meta.json": {
+    "mtime": 1789559190.1365912,
+    "ast_hash": "5f9a8cd806930d31c518bbe42f1efafb",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/sandbox-dev/tasks.meta.json": {
+    "mtime": 1788085019.985471,
+    "ast_hash": "754bc4bcabb3a9ce32f0efbf44ba86ce",
+    "semantic_hash": ""
+  },
+  "apps/accounts/admin.py": {
+    "mtime": 1793873550.5959415,
+    "ast_hash": "50ebcfd540b51a42d9ef697f1c44d195",
+    "semantic_hash": ""
+  },
+  "apps/accounts/management/__init__.py": {
+    "mtime": 1793872716.3030224,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/accounts/management/commands/__init__.py": {
+    "mtime": 1793872716.3582175,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/accounts/management/commands/reset_admin.py": {
+    "mtime": 1793872716.3941944,
+    "ast_hash": "4b750928c93f37f5e78a0a6010aa9e65",
+    "semantic_hash": ""
+  },
+  "apps/accounts/management/commands/seed_data.py": {
+    "mtime": 1793874096.16037,
+    "ast_hash": "081b9f7648d3cf859b388687fcaa4a5b",
+    "semantic_hash": ""
+  },
+  "apps/accounts/migrations/0001_initial.py": {
+    "mtime": 1793871253.502218,
+    "ast_hash": "216d56235c6649f7d1b3b9f2a91d0a91",
+    "semantic_hash": ""
+  },
+  "apps/accounts/migrations/__init__.py": {
+    "mtime": 1793871253.5687795,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/accounts/models.py": {
+    "mtime": 1793873058.936044,
+    "ast_hash": "aca08695544c7e07bb38820d9226c559",
+    "semantic_hash": ""
+  },
+  "apps/accounts/rbac.py": {
+    "mtime": 1793873550.67968,
+    "ast_hash": "b4984c40000b38249777f6cd60b40521",
+    "semantic_hash": ""
+  },
+  "apps/branches/admin.py": {
+    "mtime": 1793873550.7565176,
+    "ast_hash": "106cefacb98069d19f589076e4484453",
+    "semantic_hash": ""
+  },
+  "apps/branches/migrations/0001_initial.py": {
+    "mtime": 1793871253.595433,
+    "ast_hash": "02722376ce10957fdc1144dad0acd7e9",
+    "semantic_hash": ""
+  },
+  "apps/branches/migrations/__init__.py": {
+    "mtime": 1793871253.6155834,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/branches/models.py": {
+    "mtime": 1793869112.1921482,
+    "ast_hash": "c303923948b6c5e4e2e8a800faeaa0e2",
+    "semantic_hash": ""
+  },
+  "apps/catalog/admin.py": {
+    "mtime": 1793873550.7944329,
+    "ast_hash": "7b2fb4795b55fe36f93806052317d69a",
+    "semantic_hash": ""
+  },
+  "apps/catalog/migrations/0001_initial.py": {
+    "mtime": 1793871253.6738868,
+    "ast_hash": "716bd86ae0e9ebf3abc784bb1d05e7f1",
+    "semantic_hash": ""
+  },
+  "apps/catalog/migrations/0002_profile_max_discount_percentage.py": {
+    "mtime": 1793878852.959329,
+    "ast_hash": "0c3859b4cae9d4b0bfc3261b9fc48429",
+    "semantic_hash": ""
+  },
+  "apps/catalog/migrations/__init__.py": {
+    "mtime": 1793871253.7013693,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/catalog/models.py": {
+    "mtime": 1793878831.4112222,
+    "ast_hash": "c0388ddd8eb7ecd6567a62985cf6e06a",
+    "semantic_hash": ""
+  },
+  "apps/clinical/admin.py": {
+    "mtime": 1793873550.8431578,
+    "ast_hash": "1eceff2dedd927e3f39d95929d879727",
+    "semantic_hash": ""
+  },
+  "apps/clinical/calculators.py": {
+    "mtime": 1793869626.031133,
+    "ast_hash": "f86e676639bda454ee871654fc233d07",
+    "semantic_hash": ""
+  },
+  "apps/clinical/email_service.py": {
+    "mtime": 1793870737.3004606,
+    "ast_hash": "f0c2e61f464f2aab35cebb97fd236735",
+    "semantic_hash": ""
+  },
+  "apps/clinical/hl7_engine.py": {
+    "mtime": 1793870309.491061,
+    "ast_hash": "cbd1650e5d66ca45713fc8e018445668",
+    "semantic_hash": ""
+  },
+  "apps/clinical/migrations/0001_initial.py": {
+    "mtime": 1793871253.7339427,
+    "ast_hash": "b74ed213c0f3e29dc493b2c35e1454e7",
+    "semantic_hash": ""
+  },
+  "apps/clinical/migrations/0002_diagnosticorder_order_items_json_and_more.py": {
+    "mtime": 1793878852.9760811,
+    "ast_hash": "9afaa4862d9a243bcb05bdf9ea15a920",
+    "semantic_hash": ""
+  },
+  "apps/clinical/migrations/__init__.py": {
+    "mtime": 1793871253.7666328,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/clinical/models.py": {
+    "mtime": 1793878840.7697113,
+    "ast_hash": "76de2a05dbc5ac7d21e971a8fcc64623",
+    "semantic_hash": ""
+  },
+  "apps/clinical/pdf_generator.py": {
+    "mtime": 1793870193.8604908,
+    "ast_hash": "1c27ee184d3eb799c2c2f44f04b97841",
+    "semantic_hash": ""
+  },
+  "apps/clinical/tasks.py": {
+    "mtime": 1793870840.4030728,
+    "ast_hash": "6dc867b155940b4e2d30bf0bfe8fabb5",
+    "semantic_hash": ""
+  },
+  "apps/compliance/admin.py": {
+    "mtime": 1793873550.8815634,
+    "ast_hash": "bc7715e4f9b426cf26f9db1d78aaadda",
+    "semantic_hash": ""
+  },
+  "apps/compliance/migrations/0001_initial.py": {
+    "mtime": 1793871253.8043277,
+    "ast_hash": "32940099b3466fe7c02d741052d9e769",
+    "semantic_hash": ""
+  },
+  "apps/compliance/migrations/__init__.py": {
+    "mtime": 1793871253.8409674,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/compliance/models.py": {
+    "mtime": 1793869272.6324997,
+    "ast_hash": "48443e70ff23e87116d580d4b236ec69",
+    "semantic_hash": ""
+  },
+  "apps/finance/admin.py": {
+    "mtime": 1793873550.9158847,
+    "ast_hash": "88a058b0e74587b38ee851db9cdcbad8",
+    "semantic_hash": ""
+  },
+  "apps/finance/migrations/0001_initial.py": {
+    "mtime": 1793871253.883773,
+    "ast_hash": "9ce09ea44e22b141273244317883322b",
+    "semantic_hash": ""
+  },
+  "apps/finance/migrations/__init__.py": {
+    "mtime": 1793871253.92369,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/finance/models.py": {
+    "mtime": 1793869272.6478822,
+    "ast_hash": "80b52e6be952452e545d961ff53e0e2f",
+    "semantic_hash": ""
+  },
+  "apps/shifts/admin.py": {
+    "mtime": 1793873550.989967,
+    "ast_hash": "da8a640078cf0c2a203a7e8992937061",
+    "semantic_hash": ""
+  },
+  "apps/shifts/migrations/0001_initial.py": {
+    "mtime": 1793871253.9835362,
+    "ast_hash": "80aec1780be0772c5d4e011aaa584aaa",
+    "semantic_hash": ""
+  },
+  "apps/shifts/migrations/__init__.py": {
+    "mtime": 1793871253.9970033,
+    "ast_hash": "68b329da9893e34099c7d8ad5cb9c940",
+    "semantic_hash": ""
+  },
+  "apps/shifts/models.py": {
+    "mtime": 1793869272.6939502,
+    "ast_hash": "5f48369bec789dcbc843ae31a245a35e",
+    "semantic_hash": ""
+  },
+  "core/__init__.py": {
+    "mtime": 1793869076.1706362,
+    "ast_hash": "04709361a7dc122644c595cb6594f1ea",
+    "semantic_hash": ""
+  },
+  "core/celery.py": {
+    "mtime": 1793869072.034061,
+    "ast_hash": "8954c2d63697c379e2e08c462017c42e",
+    "semantic_hash": ""
+  },
+  "core/management/commands/reset_admin.py": {
+    "mtime": 1793872599.7822669,
+    "ast_hash": "42d417735fdd78dad60337ca2b04fcdd",
+    "semantic_hash": ""
+  },
+  "core/management/commands/seed_data.py": {
+    "mtime": 1793881242.9383576,
+    "ast_hash": "3e4496ec56b002d8f4aba011c2f6dabf",
+    "semantic_hash": ""
+  },
+  "core/serializers.py": {
+    "mtime": 1793881243.0080671,
+    "ast_hash": "5970c8402703bea24b46b93eda44dc6b",
+    "semantic_hash": ""
+  },
+  "core/settings.py": {
+    "mtime": 1793872703.4503758,
+    "ast_hash": "41840899c9922cbb5dbcb434614be70e",
+    "semantic_hash": ""
+  },
+  "core/urls.py": {
+    "mtime": 1793875674.2704055,
+    "ast_hash": "ab3a529c05d725bad3da02dbe7b8e0c9",
+    "semantic_hash": ""
+  },
+  "core/views.py": {
+    "mtime": 1793881243.0780144,
+    "ast_hash": "2fa99452607b5a0500890df3c0ea3fc3",
+    "semantic_hash": ""
+  },
+  "core/wsgi.py": {
+    "mtime": 1793869097.8901453,
+    "ast_hash": "39df9e2c7923e756b1396459777f99a4",
+    "semantic_hash": ""
+  },
+  "entrypoint.sh": {
+    "mtime": 1793871256.3192954,
+    "ast_hash": "a184bfcd00dbb2c683005f130ccca7a6",
+    "semantic_hash": ""
+  },
+  "frontend/electron/main.js": {
+    "mtime": 1793869626.442511,
+    "ast_hash": "dc9058514361098eb3040d3fc21065a7",
+    "semantic_hash": ""
+  },
+  "frontend/electron/preload.js": {
+    "mtime": 1793869626.5052485,
+    "ast_hash": "006a3dae545915698ce334f6947685e8",
+    "semantic_hash": ""
+  },
+  "frontend/package.json": {
+    "mtime": 1793869626.8081648,
+    "ast_hash": "f52fc33cc21925f1467ee5318d726617",
+    "semantic_hash": ""
+  },
+  "frontend/postcss.config.js": {
+    "mtime": 1793869626.8360486,
+    "ast_hash": "4422272f0011fcf0fa7ead7af93d82d1",
+    "semantic_hash": ""
+  },
+  "frontend/src/App.jsx": {
+    "mtime": 1793876695.4539306,
+    "ast_hash": "4db925b2f3292a3eca258254a6327e4f",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/auth/SignInScreen.jsx": {
+    "mtime": 1793875666.1828394,
+    "ast_hash": "59cb1af7621c19bf52bec26b7f0403f6",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/CorporateFinanceWorkstation.jsx": {
+    "mtime": 1793873553.1645026,
+    "ast_hash": "87db7d2d7ff673d096cba3b68eb113f4",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/DoctorPortal.jsx": {
+    "mtime": 1793873919.568536,
+    "ast_hash": "655cb776d5c39588aff1663436862c2d",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/FrontDeskWorkstation.jsx": {
+    "mtime": 1793881243.5323298,
+    "ast_hash": "95b3fb0de79e726606a6776bcf76f618",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/LabAdminDashboard.jsx": {
+    "mtime": 1793881243.6546495,
+    "ast_hash": "8e0e112ecb10e344ff12bc3c1a5d2bb8",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/PathologistWorkstation.jsx": {
+    "mtime": 1793873553.3379536,
+    "ast_hash": "18e348b6f37a95906fa120f2303be8c9",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/PatientPortal.jsx": {
+    "mtime": 1793873919.7580583,
+    "ast_hash": "1d6b738f8ccbd5f13aa17c609633f983",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/PhlebotomistWorkstation.jsx": {
+    "mtime": 1793873553.4101639,
+    "ast_hash": "cc21403d4754c6ebd04d74496d1a3cfe",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/PublicVerifyPortal.jsx": {
+    "mtime": 1793870134.4184558,
+    "ast_hash": "cd38275375696b9fde14e9801fe2d288",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/SuperAdminDashboard.jsx": {
+    "mtime": 1793881243.7319703,
+    "ast_hash": "9df16c4e6073ac596d64cc0df574dd96",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/SystemContingencyConsole.jsx": {
+    "mtime": 1793871897.5191512,
+    "ast_hash": "edd01dcf7bdab38b6aec42f965e0eeed",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/TechnicianWorkstation.jsx": {
+    "mtime": 1793873553.6039202,
+    "ast_hash": "b7f77fb94825c15e5b4fc1403f55e0a5",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workstations/UniversalAuthGateway.jsx": {
+    "mtime": 1793875674.5316231,
+    "ast_hash": "e28adadfebd3774253e0f2b1bf5e169c",
+    "semantic_hash": ""
+  },
+  "frontend/src/main.jsx": {
+    "mtime": 1793869627.127378,
+    "ast_hash": "ee802b2cd98b29e0e38a58b1f260271c",
+    "semantic_hash": ""
+  },
+  "frontend/src/services/api.js": {
+    "mtime": 1793879210.2204201,
+    "ast_hash": "94aa4b5e3b5e8325b50364daa09a44be",
+    "semantic_hash": ""
+  },
+  "frontend/tailwind.config.js": {
+    "mtime": 1793869627.1744356,
+    "ast_hash": "8e5f3e4bb648ed10dcaa8f0098a7e849",
+    "semantic_hash": ""
+  },
+  "frontend/vite.config.js": {
+    "mtime": 1793875899.9565876,
+    "ast_hash": "261b16fd2f1885e91c5a173fbb7c0e62",
+    "semantic_hash": ""
+  },
+  "generate_specs_p1.py": {
+    "mtime": 1793867018.1242101,
+    "ast_hash": "2e1d8fd122d1a7012710576db211c10d",
+    "semantic_hash": ""
+  },
+  "manage.py": {
+    "mtime": 1793869066.8117023,
+    "ast_hash": "1b4b50c6c15a2b9b13ab5c6bf956981a",
+    "semantic_hash": ""
+  },
+  "tests/run_calculator_tests.py": {
+    "mtime": 1793869803.462426,
+    "ast_hash": "dc17a79405f744ab563177f86fb93519",
+    "semantic_hash": ""
+  },
+  "tests/run_e2e_verification.py": {
+    "mtime": 1793875248.6880531,
+    "ast_hash": "41520079bfab2b279d31a92bfe8a2f0a",
+    "semantic_hash": ""
+  },
+  "tests/test_all_roles_end_to_end.py": {
+    "mtime": 1793873917.5907397,
+    "ast_hash": "5498cffcf63f7ca8e9b1a71d24f6b902",
+    "semantic_hash": ""
+  },
+  "tests/test_backend_full_flow.py": {
+    "mtime": 1793871651.1279695,
+    "ast_hash": "9d43259045961d116ba8ea331c6d2a68",
+    "semantic_hash": ""
+  },
+  "tests/test_calculators.py": {
+    "mtime": 1793869760.152167,
+    "ast_hash": "b5fd8d64c6c90ebfb7e619cf768c79ea",
+    "semantic_hash": ""
+  },
+  "tests/test_email_service.py": {
+    "mtime": 1793870737.5214353,
+    "ast_hash": "387c5907b9f15654ad9886669bde5994",
+    "semantic_hash": ""
+  },
+  "tests/test_hl7_parser.py": {
+    "mtime": 1793870283.364261,
+    "ast_hash": "c9819cc73c12e97e0ca879c6215bba59",
+    "semantic_hash": ""
+  },
+  "tests/test_screen_specifications_e2e.py": {
+    "mtime": 1793871904.4453914,
+    "ast_hash": "7cfb283d1b08e535551ddab9ecad21ea",
+    "semantic_hash": ""
+  },
+  ".kiro/docs/execution-workflow.md": {
+    "mtime": 1782723473.5023105,
+    "ast_hash": "6f38bdf77b46c02daecfc63628d1a594",
+    "semantic_hash": ""
+  },
+  ".kiro/docs/jira-bug-template.md": {
+    "mtime": 1782723473.5023105,
+    "ast_hash": "1714d1717ffa6726feb9af191f038add",
+    "semantic_hash": ""
+  },
+  ".kiro/docs/jira-story-template.md": {
+    "mtime": 1782723473.50331,
+    "ast_hash": "f1314e33a99b4268d8fdb22e4a3fc066",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/api-endpoint-scaffolding.md": {
+    "mtime": 1782723473.5068195,
+    "ast_hash": "9419bf1533bfaff508855a4e409afdfb",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/caveman-graphify.md": {
+    "mtime": 1782723473.5078282,
+    "ast_hash": "1be317bdd784cfc0f35fba731ede3f9c",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/caveman.md": {
+    "mtime": 1782723473.5078282,
+    "ast_hash": "e847b9ceb8a5db91efdd9152ffd42ebb",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/celery-async-task.md": {
+    "mtime": 1782723473.5088294,
+    "ast_hash": "ee5d6dafe2bb9e4ae3f3824c179795f1",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/data-file-ingestion.md": {
+    "mtime": 1782723473.5088294,
+    "ast_hash": "59348f911c1953c1e1654bbf4d414419",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/graphify/SKILL.md": {
+    "mtime": 1782723473.5108266,
+    "ast_hash": "7fd62bb18d3bb686636d9a6c232d3c14",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/multi-tenancy.md": {
+    "mtime": 1782723473.5108266,
+    "ast_hash": "76bd84221b7e2dc7a4512ccb353cd99f",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/org-scoping.md": {
+    "mtime": 1782723473.5108266,
+    "ast_hash": "5ced47ad5e83c1c9b9c3413f85280e51",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/ponytail.md": {
+    "mtime": 1795981318.4224825,
+    "ast_hash": "cded74c961151add8ab126280fd1030e",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/rbac-permissions.md": {
+    "mtime": 1782723473.511826,
+    "ast_hash": "7a04e8cdc98f648830be71122e05f0e8",
+    "semantic_hash": ""
+  },
+  ".kiro/skills/token-management.md": {
+    "mtime": 1782723473.511826,
+    "ast_hash": "ad63e528557bf0a114f379d3a86a09ac",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/abac-user-permissions/design.md": {
+    "mtime": 1785331148.6027496,
+    "ast_hash": "5c6bf11d3d15ab6b8475f059caa680cc",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/abac-user-permissions/requirements.md": {
+    "mtime": 1785331148.6037493,
+    "ast_hash": "45435d44e8a5b5407e3a44d8f4f4d7dd",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/abac-user-permissions/tasks.md": {
+    "mtime": 1785331148.6047559,
+    "ast_hash": "c8d9845b6358d2e4f71fc47238668c1b",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/brand-product-ingestion-ui/design.md": {
+    "mtime": 1788163879.2058203,
+    "ast_hash": "339affea43a30b4333f3e09fd5540f34",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/brand-product-ingestion-ui/requirements.md": {
+    "mtime": 1788162982.1509297,
+    "ast_hash": "495a03a4f777a4a828ae423e4b0eab3d",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/brand-product-ingestion-ui/tasks.md": {
+    "mtime": 1788166624.2482858,
+    "ast_hash": "cd3e2c122f98e042f391b6c69e11ec55",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-batch-ingestion/design.md": {
+    "mtime": 1788087971.7610145,
+    "ast_hash": "682178081257a09cbdef58473a661a6b",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-batch-ingestion/requirements.md": {
+    "mtime": 1788088921.2002068,
+    "ast_hash": "3e8eb2148da8a55f3ba88903f92a0c6d",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-batch-ingestion/tasks.md": {
+    "mtime": 1788095766.6532624,
+    "ast_hash": "5a6ad9277eff1bc5c5b7c533a6df81c3",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-course-module-models/design-module-rename.md": {
+    "mtime": 1793270376.5092695,
+    "ast_hash": "268a21532cee2dbe51be75052215a11e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-course-module-models/design.md": {
+    "mtime": 1793267424.1536007,
+    "ast_hash": "62a25727394e67a06976843adaeaaaf7",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-course-module-models/requirements-module-rename.md": {
+    "mtime": 1793270284.7569587,
+    "ast_hash": "7347c3782201d7c5f4314186f620398f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-course-module-models/requirements.md": {
+    "mtime": 1793265129.5145767,
+    "ast_hash": "ec6fa014c4b01508ba41183eb0abb054",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-course-module-models/tasks-module-rename.md": {
+    "mtime": 1793271134.9759047,
+    "ast_hash": "b046a958fb19d8cf00dfbd277d361dea",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-course-module-models/tasks.md": {
+    "mtime": 1793271918.505382,
+    "ast_hash": "5ede8a4a85027d49e2f0497661280101",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-remove-ai-ingestion/design.md": {
+    "mtime": 1793259559.2141643,
+    "ast_hash": "42bd1d51aa657b3f3d816ac5edc35d85",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-remove-ai-ingestion/requirements.md": {
+    "mtime": 1793259559.2131665,
+    "ast_hash": "94b9db2b39ba7f9e22ddd1d25da989ed",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/catalog-remove-ai-ingestion/tasks.md": {
+    "mtime": 1793260601.9702063,
+    "ast_hash": "ad4172bad279342e8a766da763a94e4f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/custom-user-roles/design.md": {
+    "mtime": 1785331148.6067555,
+    "ast_hash": "222f18dda24a27f182dc96368fd57326",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/custom-user-roles/requirements.md": {
+    "mtime": 1785331148.6077566,
+    "ast_hash": "cdd23ce13bddb121b26a92792f25730f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/custom-user-roles/tasks.md": {
+    "mtime": 1785331148.6087494,
+    "ast_hash": "3d1459a60c54930ec7621229b9dded9e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/decouple-embedding-init/design.md": {
+    "mtime": 1788249281.9662971,
+    "ast_hash": "25b02c92ca4ec745be6775c0d39263ca",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/decouple-embedding-init/requirements.md": {
+    "mtime": 1788249091.4747658,
+    "ast_hash": "2f45f5df5b90321b75b10a63e04d1e5f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/decouple-embedding-init/tasks.md": {
+    "mtime": 1788251769.4067495,
+    "ast_hash": "f6f808d20eeafcc39360c41e2440f963",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/deferred-index-push/design.md": {
+    "mtime": 1788253546.1329458,
+    "ast_hash": "f42bfbd686fafcb0e8db9fddcd1ee6a0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/deferred-index-push/requirements.md": {
+    "mtime": 1788252970.7169883,
+    "ast_hash": "e5f6d7a9e835a7ca3c04a4140cbef62e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/deferred-index-push/tasks.md": {
+    "mtime": 1788259138.2985008,
+    "ast_hash": "c7ab3f5dd94367887cbc214c7de2437d",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-01-foundation/design.md": {
+    "mtime": 1793282763.2322385,
+    "ast_hash": "4937cf79bec1226bdf4538fd4e915525",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-01-foundation/requirements.md": {
+    "mtime": 1793273333.9413886,
+    "ast_hash": "7b7f4a43fe87708c46779f10345eba42",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-01-foundation/tasks.md": {
+    "mtime": 1793282839.45876,
+    "ast_hash": "6dac586f5f49defff651abe1ed1b351d",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-02-identity-roles/design.md": {
+    "mtime": 1793300213.843438,
+    "ast_hash": "6bdeded8ed23115aed3b7f98da59217f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-02-identity-roles/requirements.md": {
+    "mtime": 1793284182.4171648,
+    "ast_hash": "1ec9dbc000e6903a904321e567260040",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-02-identity-roles/tasks.md": {
+    "mtime": 1793300175.544011,
+    "ast_hash": "5cf34e1af84740ec3661d6b216b16660",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-03a-public-catalog/design.md": {
+    "mtime": 1793313474.075775,
+    "ast_hash": "827b3c9c19aa37962066d6bedb165374",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-03a-public-catalog/requirements.md": {
+    "mtime": 1793301494.9756927,
+    "ast_hash": "25746a73cd8be6d9d1ea2b14df34eb5c",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-03a-public-catalog/tasks.md": {
+    "mtime": 1793313569.904706,
+    "ast_hash": "4eb82354db682d2cc0402e9ad7d22bfb",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-03b-learner-flow/design.md": {
+    "mtime": 1793463959.6055336,
+    "ast_hash": "ed13579a30b705fbf9a89bcb18b3a6a6",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-03b-learner-flow/requirements.md": {
+    "mtime": 1793434716.5119739,
+    "ast_hash": "a219e671e67bcdb9d456732f76be1d39",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-03b-learner-flow/tasks.md": {
+    "mtime": 1793464416.0537925,
+    "ast_hash": "ff49f3061dda49dabfe971f824b3ebe0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-05-billing-scholarships/design.md": {
+    "mtime": 1793708311.3857796,
+    "ast_hash": "0e90d8376a1a6bd7700f785d596b8df3",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-05-billing-scholarships/requirements.md": {
+    "mtime": 1793466871.8465009,
+    "ast_hash": "deb9925b09609a4a1a49bdf1d5c407db",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-05-billing-scholarships/tasks.md": {
+    "mtime": 1793708656.1114676,
+    "ast_hash": "7f0fbfca895444432d0f6ac4a192b196",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-06-family-kids/design.md": {
+    "mtime": 1793793824.2298317,
+    "ast_hash": "3802775b95df748021b73797160aa4ee",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-06-family-kids/requirements.md": {
+    "mtime": 1793779661.701074,
+    "ast_hash": "0f282a1a34a4b3018b055dbba819958e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-06-family-kids/tasks.md": {
+    "mtime": 1793793824.2642765,
+    "ast_hash": "915b134bbf765e9426b5502496bee5d7",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-07-teacher/design.md": {
+    "mtime": 1794209551.5560925,
+    "ast_hash": "8faf0d70e8b31624f376f890381c160e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-07-teacher/requirements.md": {
+    "mtime": 1794202674.7057984,
+    "ast_hash": "94c8201e2db95287f84e716f9ed03d8b",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-07-teacher/tasks.md": {
+    "mtime": 1794209551.6083772,
+    "ast_hash": "5ae01b177a17d7979a8acb38c1680087",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-08-expert/design.md": {
+    "mtime": 1794226107.89952,
+    "ast_hash": "14d826127f30b08365e7d0476519edab",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-08-expert/requirements.md": {
+    "mtime": 1794216752.351435,
+    "ast_hash": "a895d9653d2cfb804f04cb95d497f28a",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-08-expert/tasks.md": {
+    "mtime": 1794226107.9426854,
+    "ast_hash": "3daa7d54fd5ed244b9678b5258b58a33",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-09-coordinator-admin/design.md": {
+    "mtime": 1794308646.4243906,
+    "ast_hash": "0285ad06827866b93c53f174f265672f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-09-coordinator-admin/requirements.md": {
+    "mtime": 1794300984.4428332,
+    "ast_hash": "6478643282dcf19e155af7868036d13a",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-09-coordinator-admin/tasks.md": {
+    "mtime": 1794308646.4599657,
+    "ast_hash": "1da885bc91e145f96509bcf297999c10",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-10-community-outcomes/design.md": {
+    "mtime": 1794387281.2542744,
+    "ast_hash": "7cb0bf248ae5a04bd09a3e40f756dc10",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-10-community-outcomes/requirements.md": {
+    "mtime": 1794387281.245822,
+    "ast_hash": "42f7dfe0c0fcc87ca95180a679f35f38",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-10-community-outcomes/tasks.md": {
+    "mtime": 1794387281.2542744,
+    "ast_hash": "031473e3c657ec78b56578ad2c4b26e4",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-11-staff-operations/design.md": {
+    "mtime": 1794904626.7452679,
+    "ast_hash": "5fd5672958c76a6f1d5f881d3b19a1fd",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-11-staff-operations/requirements.md": {
+    "mtime": 1794896484.184845,
+    "ast_hash": "ac81898153e79c254c729e80a40a948f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-11-staff-operations/tasks.md": {
+    "mtime": 1794904626.8007233,
+    "ast_hash": "f6b22fc143ef5d045be5d4537c6ebf9e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-12-learner-mentoring/design.md": {
+    "mtime": 1795853761.34479,
+    "ast_hash": "c3dc64a7cce06aa6b532cb1661dad362",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-12-learner-mentoring/requirements.md": {
+    "mtime": 1795851385.2749045,
+    "ast_hash": "9dcc7dfcd6a20727c2bbbad46e17ac9d",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-12-learner-mentoring/tasks.md": {
+    "mtime": 1795853761.3758247,
+    "ast_hash": "2bf4810ba7cc3a2686579026d2cfbb65",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-13-family-teacher/design.md": {
+    "mtime": 1795856675.332981,
+    "ast_hash": "6fe8d974b0ec0a7fd981d8d9d01398b0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-13-family-teacher/requirements.md": {
+    "mtime": 1795854287.5297315,
+    "ast_hash": "2db89e8c5275bb013aa0e490fd63bf5c",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-13-family-teacher/tasks.md": {
+    "mtime": 1795856675.371178,
+    "ast_hash": "7d80c2fda0438c56633a8e9322072b0e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-14-expert-lifecycle/design.md": {
+    "mtime": 1795858587.7585888,
+    "ast_hash": "946a7e9598c9c45b3ca7e70129dfda85",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-14-expert-lifecycle/requirements.md": {
+    "mtime": 1795856930.1306267,
+    "ast_hash": "f632aaf98fdc1328b122338752fc76aa",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-14-expert-lifecycle/tasks.md": {
+    "mtime": 1795858587.796733,
+    "ast_hash": "da58d33cb132933f0ac6e768852fe3c2",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-15-public-site/design.md": {
+    "mtime": 1795860957.4049528,
+    "ast_hash": "eecc2956a3801105b60f2710e70c94b6",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-15-public-site/requirements.md": {
+    "mtime": 1795859260.98855,
+    "ast_hash": "93d2479c576c74997b134b23d68bf425",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-15-public-site/tasks.md": {
+    "mtime": 1795860957.436566,
+    "ast_hash": "ddfa15413cad062e4c400b5c37cdb5e6",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-16-organisations/design.md": {
+    "mtime": 1795861515.8840456,
+    "ast_hash": "f68781030974df4ecb9e9109702561fd",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-16-organisations/requirements.md": {
+    "mtime": 1795861515.6567411,
+    "ast_hash": "3ce8dfe8b2530a3aae33f9b071d7e77b",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-16-organisations/tasks.md": {
+    "mtime": 1795861515.9837124,
+    "ast_hash": "6179b17c33e972bcb33588088e196a05",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-18-gaps/design.md": {
+    "mtime": 1796114531.0915546,
+    "ast_hash": "d1c76a5c585e1bc4ce8a41d66e20e395",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-18-gaps/requirements.md": {
+    "mtime": 1796114530.861765,
+    "ast_hash": "9c21703a92957a829825d1695ebf8fb8",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-18-gaps/tasks.md": {
+    "mtime": 1796114531.211422,
+    "ast_hash": "52765dfa1a2d4c13845e78f71bf8a079",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-21-open-items/design.md": {
+    "mtime": 1796206897.744764,
+    "ast_hash": "97724dda54c8a3d49da9d9dd19d957b6",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-21-open-items/requirements.md": {
+    "mtime": 1796206897.6229255,
+    "ast_hash": "2720e8ce0480a59ea8a889a56ec798b7",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-21-open-items/tasks.md": {
+    "mtime": 1796206897.8158233,
+    "ast_hash": "5245568b4d54f1f09043330a230d99ce",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-22-final-pass/design.md": {
+    "mtime": 1796207863.524867,
+    "ast_hash": "126e37c6c693e7f7c1b79f11f3d72527",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-22-final-pass/requirements.md": {
+    "mtime": 1796207863.4562273,
+    "ast_hash": "9b4917e74f6e02c950665b1f822ebe3e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dep-screens-22-final-pass/tasks.md": {
+    "mtime": 1796367769.8142755,
+    "ast_hash": "bf7690e054794a626fbe47f146c1b7d6",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev-feat-jwt-auth/requirements.md": {
+    "mtime": 1788077146.9162607,
+    "ast_hash": "1308df5c153f56b655a5cb790e0926c0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev-full-width-layout/design.md": {
+    "mtime": 1796396338.786702,
+    "ast_hash": "af9338b439307d0104ff665b03d03781",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev-full-width-layout/requirements.md": {
+    "mtime": 1796396337.4154654,
+    "ast_hash": "ff7495170f9f5f6ed589b2f059ec52d5",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev-full-width-layout/tasks.md": {
+    "mtime": 1796396339.8706365,
+    "ast_hash": "0a57fdf0f1fb1bf029cee80608fba05e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev-mfa-optional-staff/design.md": {
+    "mtime": 1794315421.3952062,
+    "ast_hash": "7a88afde585c1199a136e68ea0bb441e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev-mfa-optional-staff/requirements.md": {
+    "mtime": 1794315421.3907776,
+    "ast_hash": "80293fea091b6d91f349d224303de4c4",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev-mfa-optional-staff/tasks.md": {
+    "mtime": 1794315421.399278,
+    "ast_hash": "808a6f550b892c25fe69e439e036f69c",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev/design.md": {
+    "mtime": 1796396479.0575304,
+    "ast_hash": "76cc2bd2f6755d95187ff4069da2e9b4",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev/requirements.md": {
+    "mtime": 1796396478.9992242,
+    "ast_hash": "cab486e16feb9f0b3a2f5b331cb573c4",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/dev/tasks.md": {
+    "mtime": 1796396479.1120012,
+    "ast_hash": "0aef78e1de28f5b66938df6e98908648",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/django-project-scaffolding/design.md": {
+    "mtime": 1782723473.5128267,
+    "ast_hash": "f5ff47d84412204e4c4b9e1c4687f8d0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/django-project-scaffolding/requirements.md": {
+    "mtime": 1782723473.5138285,
+    "ast_hash": "eec339634365d3cbbba8b11ca9ef2744",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/django-project-scaffolding/tasks.md": {
+    "mtime": 1782723473.5138285,
+    "ast_hash": "e5d2473838d4d1fe1e3b1a79432dd1bc",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/first-login-password-setup/design.md": {
+    "mtime": 1793179415.0642054,
+    "ast_hash": "8cbebd02705f2c82d5eb94637689f971",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/first-login-password-setup/requirements.md": {
+    "mtime": 1793175460.9111316,
+    "ast_hash": "eaa28cfb8df08c0aff57062baf3f5b6e",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/first-login-password-setup/tasks.md": {
+    "mtime": 1793188429.5634227,
+    "ast_hash": "3343636acfdd5e861724b35c7a7a7bba",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/gcs-full-mirror-sync/design.md": {
+    "mtime": 1788342942.4516857,
+    "ast_hash": "c24cc3abfc2c1a2bf6c9d4e1c7548f47",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/gcs-full-mirror-sync/requirements.md": {
+    "mtime": 1788342436.8487287,
+    "ast_hash": "e49084aeb30d64bfb237a68f0e3f768f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/gcs-full-mirror-sync/tasks.md": {
+    "mtime": 1788347452.2198653,
+    "ast_hash": "3b6132e9f8804a80b6d2d3d64dc12962",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/organizations/design.md": {
+    "mtime": 1793194580.1330512,
+    "ast_hash": "430918c53a340304cf172bbd4105062c",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/organizations/requirements.md": {
+    "mtime": 1793188097.5938714,
+    "ast_hash": "bf9e6339b3e82bdc75beb7fa5b6ffb49",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/organizations/tasks.md": {
+    "mtime": 1793197534.3945038,
+    "ast_hash": "a3fc8d9bfa135af16657bf90c9f24ffa",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/rag-recommender-query/design.md": {
+    "mtime": 1789558608.7531455,
+    "ast_hash": "c6856f21a158ce0eab524abc00c8c1b2",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/rag-recommender-query/requirements.md": {
+    "mtime": 1789558226.383289,
+    "ast_hash": "382320a8db6c5b2932afa5f19a05c72c",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/rag-recommender-query/tasks.md": {
+    "mtime": 1789560973.893686,
+    "ast_hash": "c4d3b02c45bf48937b400463ae1e76aa",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/sandbox-dev/bugfix.md": {
+    "mtime": 1789559499.1805222,
+    "ast_hash": "a2e26d4919319bd226dc6215b11e3724",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/sandbox-dev/design.md": {
+    "mtime": 1788080804.1624978,
+    "ast_hash": "010aa104d0e0bf4f8d8d85e0ed50ad6a",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/sandbox-dev/requirements.md": {
+    "mtime": 1788080521.3293066,
+    "ast_hash": "d94ffb0aa4b4610e29ac194f4df5fb88",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/sandbox-dev/tasks.md": {
+    "mtime": 1788085019.926515,
+    "ast_hash": "37f24d3dab422d971a79b853842cc9ff",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/seed-data-migrations/design.md": {
+    "mtime": 1784708538.6871839,
+    "ast_hash": "e10bccc95c23170f4841e83b9626ff54",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/seed-data-migrations/requirements.md": {
+    "mtime": 1784708538.6883538,
+    "ast_hash": "4b3f6131b823ac17027810b7c7f0e6c1",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/seed-data-migrations/tasks.md": {
+    "mtime": 1784708538.6899884,
+    "ast_hash": "f3d5723e2bbd9b3f4f4d3b3df1ba9755",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-02-database/design.md": {
+    "mtime": 1782729113.5610988,
+    "ast_hash": "d55680d215301763324ee49b9ddacf12",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-02-database/requirements.md": {
+    "mtime": 1782729113.562612,
+    "ast_hash": "49d46182ce8d48fcc9472863cf343514",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-02-database/tasks.md": {
+    "mtime": 1782729113.563623,
+    "ast_hash": "328707c9c560649f87182c5fdb45adf9",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-03-rbac/design.md": {
+    "mtime": 1782759072.7039282,
+    "ast_hash": "550eeb54903cf255ccb27211c004b8a2",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-03-rbac/requirements.md": {
+    "mtime": 1782759072.7049294,
+    "ast_hash": "065d2e81b9db1696e16f3021ce8ce87c",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-03-rbac/tasks.md": {
+    "mtime": 1782759072.7059286,
+    "ast_hash": "e60c1568d41e29dcd20cd6b1fb3a1bbe",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-04-celery/design.md": {
+    "mtime": 1782762132.7509298,
+    "ast_hash": "c9ef2c10c5f3a7e42e4a8c8a6d3dfd61",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-04-celery/requirements.md": {
+    "mtime": 1782762132.7514765,
+    "ast_hash": "8f8a74726059695aea1261d860c31fb5",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-04-celery/tasks.md": {
+    "mtime": 1782762132.7525723,
+    "ast_hash": "522ba44d036ef54e24f1fe577293b958",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-05-docker/design.md": {
+    "mtime": 1782764565.6940088,
+    "ast_hash": "84048b0cf1e9b9e54d15d0256c4d165d",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-05-docker/requirements.md": {
+    "mtime": 1782764565.6950064,
+    "ast_hash": "6dfba8f118162de04447b68f5bea9990",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-05-docker/tasks.md": {
+    "mtime": 1782764565.6950064,
+    "ast_hash": "a1ee02b57e57dc613bfb99dfafe6cde5",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-06-swagger/design.md": {
+    "mtime": 1782829850.7260902,
+    "ast_hash": "1d675c80168ffdb33d73991f3ebe236a",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-06-swagger/requirements.md": {
+    "mtime": 1782829850.7260902,
+    "ast_hash": "b0164521b68a972423aedb45708843f0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-06-swagger/tasks.md": {
+    "mtime": 1782829850.7270966,
+    "ast_hash": "d2c13656fadffed3c75630b9d84fe99b",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-07-production-hardening/design.md": {
+    "mtime": 1782832054.663508,
+    "ast_hash": "88cda9bd89295c03869ec94ac5a647fe",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-07-production-hardening/requirements.md": {
+    "mtime": 1782832054.663508,
+    "ast_hash": "59631e2b5257af81abc51a9328a0a4e0",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-07-production-hardening/tasks.md": {
+    "mtime": 1782832054.663508,
+    "ast_hash": "904571894eea0071b9c7005f8b8ca105",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-08-mobile-web-api/design.md": {
+    "mtime": 1784708538.6921647,
+    "ast_hash": "3fb343aed9c1e0be7517b206a6c83a2f",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-08-mobile-web-api/requirements.md": {
+    "mtime": 1784708538.6932554,
+    "ast_hash": "40960e0b554251647db900d97e4036a4",
+    "semantic_hash": ""
+  },
+  ".kiro/specs/wbs-08-mobile-web-api/tasks.md": {
+    "mtime": 1784708538.6945884,
+    "ast_hash": "0e91e813036d08b383ada82bd0439630",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/autonomy-mode.md": {
+    "mtime": 1782723473.5148313,
+    "ast_hash": "08f6a5ad2e9c6bbd7a42ba7d0b915050",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/caveman-graphify.md": {
+    "mtime": 1782723473.5154,
+    "ast_hash": "e421b2f1578618108f02a7a3ea0598c0",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/caveman-mode.md": {
+    "mtime": 1782723473.5154,
+    "ast_hash": "f91a5a395453599e9fff55e8b0f52030",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/code-style.md": {
+    "mtime": 1782723473.5164082,
+    "ast_hash": "6040d30dc336f05ba74ac27e1a32caff",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/commit-rules.md": {
+    "mtime": 1782723473.5164082,
+    "ast_hash": "2daca36774a5a90f72708c93e4a2191c",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/common-pitfalls.md": {
+    "mtime": 1782723473.5169156,
+    "ast_hash": "9958dcd55b364fd586d9edc5a9c4ad61",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/danger-zones.md": {
+    "mtime": 1782723473.5179222,
+    "ast_hash": "537be2b2e0ed2f79c7863fbf5118418a",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/discovery.md": {
+    "mtime": 1782723473.5179222,
+    "ast_hash": "cde0f5e4b34b85f61d58ecd61eb72d1f",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/exclusions.md": {
+    "mtime": 1782723473.5179222,
+    "ast_hash": "27e5ddaed775f042e21b22cc530d01c8",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/execution-playbook.md": {
+    "mtime": 1782723473.5189226,
+    "ast_hash": "83426bbc6d01d49f543484570b528a0d",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/graphify.md": {
+    "mtime": 1782723473.5189226,
+    "ast_hash": "c8aa5ebeff167603423f405b3f86b6eb",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/karpathy-guidelines.md": {
+    "mtime": 1782723473.519922,
+    "ast_hash": "54501417dc38c2426a1e7930ecec4d08",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/parallel-execution.md": {
+    "mtime": 1782723473.519922,
+    "ast_hash": "e701d3f2a53d4f3d3c369b2f98919f0d",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/ponytail.md": {
+    "mtime": 1785331148.6107473,
+    "ast_hash": "ffa0aa28619da127ffb69ff1be752570",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/product.md": {
+    "mtime": 1782723473.519922,
+    "ast_hash": "2ccb3dc6799361e67630f2534c26cb1b",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/spec-workflow.md": {
+    "mtime": 1782723473.520924,
+    "ast_hash": "66a4e5554f5c672f129c252ea4857dc0",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/structure.md": {
+    "mtime": 1782723473.520924,
+    "ast_hash": "333108b5786114056b77c12ee614746f",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/tech.md": {
+    "mtime": 1782723473.521922,
+    "ast_hash": "541f2a708ef4bc96bd4652aeb23b250d",
+    "semantic_hash": ""
+  },
+  ".kiro/steering/testing.md": {
+    "mtime": 1782723473.521922,
+    "ast_hash": "71766ea60660f5f05febdb0d9e78b21b",
+    "semantic_hash": ""
+  },
+  "FINAL_HANDOVER.md": {
+    "mtime": 1793881242.7501018,
+    "ast_hash": "2b9457c47815aa9c07bc60484e984aad",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_10.md": {
+    "mtime": 1793871254.130893,
+    "ast_hash": "7a1dbe75e63e39f089e303a090fbf073",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_11.md": {
+    "mtime": 1793871650.505581,
+    "ast_hash": "690feb1f38982599430c6e0f05bb1a76",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_12.md": {
+    "mtime": 1793871897.242305,
+    "ast_hash": "89aae5efe8953babd5dc30728c4675f1",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_13.md": {
+    "mtime": 1793873550.5047996,
+    "ast_hash": "b505555c2fe1a4a83c129e18ded306d5",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_14.md": {
+    "mtime": 1793873917.2627134,
+    "ast_hash": "3d56314e833782e26482f575d4a9e1be",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_15.md": {
+    "mtime": 1793874313.177942,
+    "ast_hash": "610c2b642f099e95e7685715b1c89dc8",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_16.md": {
+    "mtime": 1793878620.2413402,
+    "ast_hash": "f80513faa18fc11ed2390d474497749a",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_17.md": {
+    "mtime": 1793880934.0066755,
+    "ast_hash": "e287f31ebdd27ba209df804e6a6f3113",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_1_2.md": {
+    "mtime": 1793869272.6068928,
+    "ast_hash": "b222aaf94a79c0c59d30c579b4d4b44d",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_3_4_5.md": {
+    "mtime": 1793869625.9892151,
+    "ast_hash": "34ab964809011df739a463beb74fd7b8",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_6_7.md": {
+    "mtime": 1793870134.060512,
+    "ast_hash": "0434399c13eae40af70376752ec95b5a",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_8.md": {
+    "mtime": 1793870366.846203,
+    "ast_hash": "79108b0b66f181e5d4d2a619cfd33c57",
+    "semantic_hash": ""
+  },
+  "HANDOVER_PHASE_9.md": {
+    "mtime": 1793870737.252914,
+    "ast_hash": "7ecb459e91e7e9fe6d69d4448c60be86",
+    "semantic_hash": ""
+  },
+  "LICENSE.txt": {
+    "mtime": 1793870134.0921032,
+    "ast_hash": "3c86fd336d780288ce547bd9c266616f",
+    "semantic_hash": ""
+  },
+  "ROADMAP.md": {
+    "mtime": 1793880903.1246974,
+    "ast_hash": "79de9e635c506c0bfe5fde5f13052282",
+    "semantic_hash": ""
+  },
+  "docker-compose.yml": {
+    "mtime": 1793872258.5508325,
+    "ast_hash": "f648429a3caa4ea21178367c31edc09a",
+    "semantic_hash": ""
+  },
+  "docs/SEED_DATA.md": {
+    "mtime": 1793875268.8832104,
+    "ast_hash": "a9ea6e50912ec08275859d099f96e944",
+    "semantic_hash": ""
+  },
+  "frontend/index.html": {
+    "mtime": 1793869626.68012,
+    "ast_hash": "b4cfa13b887c48692a1d8db397be5cb3",
+    "semantic_hash": ""
+  },
+  "idea.md": {
+    "mtime": 1775200945.904098,
+    "ast_hash": "c9c3ff9c75263c9646572856d4ae0300",
+    "semantic_hash": ""
+  },
+  "lab_screen_specifications.backup.md": {
+    "mtime": 1793866987.0472703,
+    "ast_hash": "c6f87ee40c401a7f90f6370ca9d3760e",
+    "semantic_hash": ""
+  },
+  "lab_screen_specifications.md": {
+    "mtime": 1793868450.1945095,
+    "ast_hash": "94439c2f37bfc6e350b3ccb6fd74346c",
+    "semantic_hash": ""
+  },
+  "requirements.txt": {
+    "mtime": 1793869272.8785217,
+    "ast_hash": "5059fa52c56fdf500dd2d487457a6c11",
+    "semantic_hash": ""
+  },
+  "roles/00_system_overview.md": {
+    "mtime": 1775201539.3232524,
+    "ast_hash": "7b8d50a8557d81ebe78d5cf9c85dc289",
+    "semantic_hash": ""
+  },
+  "roles/01_super_admin.md": {
+    "mtime": 1775201041.3704793,
+    "ast_hash": "393401b185f409b49ade3a9699f46f72",
+    "semantic_hash": ""
+  },
+  "roles/02_lab_administrator.md": {
+    "mtime": 1775201101.7209022,
+    "ast_hash": "31df67c70b6b849ae07ee08bd78bec1f",
+    "semantic_hash": ""
+  },
+  "roles/03_technician.md": {
+    "mtime": 1775201172.895714,
+    "ast_hash": "12761db17220b4df7e119e18302a194a",
+    "semantic_hash": ""
+  },
+  "roles/04_front_desk_receptionist.md": {
+    "mtime": 1775201215.0581746,
+    "ast_hash": "f7602bd4fcc1e061dff4456e61104c8c",
+    "semantic_hash": ""
+  },
+  "roles/05_referring_doctor.md": {
+    "mtime": 1775201250.6868262,
+    "ast_hash": "2f8972f3d801e77a3c5284249ba5910e",
+    "semantic_hash": ""
+  },
+  "roles/06_patient.md": {
+    "mtime": 1775201294.874563,
+    "ast_hash": "f3634c3c2b6d870c70b41409aa975ec8",
+    "semantic_hash": ""
+  },
+  "roles/07_pathologist.md": {
+    "mtime": 1775201330.2458248,
+    "ast_hash": "ae865f3f3d377bae42b611bd1c73ef02",
+    "semantic_hash": ""
+  },
+  "roles/08_phlebotomist.md": {
+    "mtime": 1775201354.7095158,
+    "ast_hash": "120cecc4f0537c52948ce2bb8c0a7ea8",
+    "semantic_hash": ""
+  },
+  "roles/09_accounts_payments_system.md": {
+    "mtime": 1775201433.1956449,
+    "ast_hash": "20b025e4175ae232e43c3de65907882c",
+    "semantic_hash": ""
+  },
+  "roles/10_shift_management_system.md": {
+    "mtime": 1775201492.5890791,
+    "ast_hash": "2cd1481ed6f212472a7a5fed895e0056",
+    "semantic_hash": ""
+  }
+}

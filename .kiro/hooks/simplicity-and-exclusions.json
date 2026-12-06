@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Simplicity and Exclusions Check",
+      "description": "When a Python source file is created, verify it follows Simplicity First principle and exclusions — uses existing utilities, no unnecessary dependencies.",
+      "trigger": "UserPromptSubmit",
+      "matcher": "[^/]*\\.py$",
+      "action": {
+        "type": "agent",
+        "prompt": "A new Python file was created. Verify: 1) EXCLUSIONS: Does it duplicate existing utilities in common/utils.py or service-specific utils? Does it create new auth backends instead of using common/authentication.py? Does it bypass organization scoping? 2) SIMPLICITY: Does this file use existing project utilities (common/utils.py, common/cache_utils.py, common/api_responses.py, helpers_service/response_helpers.py) instead of reinventing them? Are there unnecessary abstractions or speculative features? 3) Does it follow existing naming conventions (PascalCase for models/views, snake_case for tasks/utils)? 4) If it's a migration file, it should be auto-generated — flag if it appears hand-written. 5) Does it use .objects (not .all_objects) for queries unless soft-deleted records are explicitly needed? If any violations are found, fix them immediately."
+      },
+      "enabled": true
+    }
+  ]
+}

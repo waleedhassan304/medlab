@@ -1,0 +1,64 @@
+# Lab Screens Handoff (living record)
+
+Source of truth: `lab_screen_specifications.md` (60 pages), `idea.md`. Earlier history: `HANDOVER_PHASE_*.md`, `FINAL_HANDOVER.md`, `docs/SEED_DATA.md`.
+Goal of phases 18+: every button and flow works for every role, backed by the API (not local state), with a test per flow.
+
+## Start of each session
+1. Read this file, then `git status` and `git log --oneline -5`.
+2. Docker Desktop must be running (it was not at audit time). Backend: `docker compose up`, seed runs in `entrypoint.sh`.
+3. Run one test process at a time (shared test DB).
+
+## Baseline (audit on branch `main`, commit 71f6590)
+- Backend: apps `accounts, branches, catalog, clinical, compliance, finance, shifts`. API in `core/views.py`, routes in `core/urls.py`.
+- Registered ViewSets: users, branches, departments, profiles, analytes, patients, orders, specimens, results, invoices, payments, commissions, shifts, qc-runs, incidents. Plus auth, dashboard stats, hl7 ingest, health ping, sync batch, maintenance.
+- Frontend: React + Vite, one component per workstation in `frontend/src/components/workstations/`, API client `frontend/src/services/api.js` (about 27 functions).
+- Role routing: `ROLE_WORKSTATION_MAP` in `frontend/src/App.jsx`.
+- Handover files claim 100% pass on `tests/run_e2e_verification.py`, `test_all_roles_end_to_end.py`, `test_screen_specifications_e2e.py`. Those are API level. They do not click UI buttons.
+
+## Gap audit v1 (static, read-only; not yet click-verified)
+Workstation | Spec pages | Buttons / onClick | Live API functions used | Concern
+---|---|---|---|---
+SuperAdminDashboard | 1-7, 56 | 8 / 5 | stats, branches, profiles, discount policy | RBAC users (3), commission rules (4), HL7 hub (5), audit log (6), branch CRUD (7), P&L (56) have no API calls. 3 `alert()` stubs.
+LabAdminDashboard | 8-18 | 11 / 8 | stats, shifts, commissions, settle, profiles, discount | Shift builder (9), activity (10), reconciliation (11), dues ledger (12), payout batch (14), analytics (15), PHC (16), inventory (17), incidents (18): read-only or local. 3 `alert()`.
+TechnicianWorkstation | 19-27 | 7 / 5 | results, orders, verify, update result | Accessioning (21), rejection/redraw (25), shift handover (26), QC entry (24), critical notify (27) not wired. QC runs API exists but is unused here.
+FrontDeskWorkstation | 28-37 | 34 / 36 | profiles, patients, create patient, doctors, order, history | Collection coordination (34), report pickup (35), dues collection (36), cash close (37) need check. 3 `alert()`. 1842 lines, one file.
+DoctorPortal | 38-43 | 7 / 3 | orders, commissions, create order | Analytics (42), profile and signature (43), roster (40) need check.
+PatientPortal | 44-48 | 5 / 3 | orders | Registration and booking (45), GPS (46), report download (47), biomarker trends (48) need check.
+PathologistWorkstation | 49-52 | 7 / 6 | orders, results, sign | Narrative studio (51), critical notification log (52) need check.
+PhlebotomistWorkstation | 53-54 | 4 / 3 | specimens, confirm collection | Route, bedside barcode scan, reject at bedside need check.
+CorporateFinanceWorkstation | 55 | 5 / 3 | commissions, settle | B2B client invoices and statements have no API.
+UniversalAuthGateway / Settings | 57-58 | 8 / 8 | login | MFA, PIN, settings save have no API.
+SystemContingencyConsole | 59 | 5 / 2 | none (offline queue in api.js) | Sync flow untested from UI.
+PublicVerifyPortal | 60 | 1 / 1 | none | Verify must call a backend endpoint (not found in `core/urls.py`).
+
+Missing API surfaces seen in `core/urls.py`: audit log, inventory, B2B clients/invoices, user settings, public verify, notifications, rejection/redraw, reconciliation, payout batches.
+
+## Phase plan
+Phase | Scope | Status
+---|---|---
+18 | Click-level audit of all 60 pages per role with a Playwright or vitest smoke script, produce `lab-screens-gap-audit.md` | Not started
+19 | Super Admin: RBAC users, commission rules, audit log, branches, HL7 hub, P&L (pages 1-7, 56) | Not started
+20 | Lab Admin: shifts, reconciliation, dues, payouts, analytics, PHC, inventory, incidents (pages 8-18) | Not started
+21 | Technician: accessioning, rejection/redraw, QC entry, handover, critical notify (19-27) | Not started
+22 | Front Desk: collection desk, pickup, dues, cash close (28-37) | Not started
+23 | Doctor and Pathologist (38-43, 49-52) | Not started
+24 | Patient and Phlebotomist (44-48, 53-54) | Not started
+25 | Corporate finance, auth/settings, offline, public verify (55, 57-60) | Not started
+26 | Seed refresh, full role regression, final handover | Not started
+
+## How a phase is built
+1. Spec folder `.kiro/specs/lab-screens-NN-name/{requirements,design,tasks}.md`. Approval gates apply unless the user waives them.
+2. Backend: model plus migration (generated, never hand-edited), service, serializer, ViewSet, scoped by branch and role, one test per behaviour.
+3. Seed: extend `seed_data` idempotently, document in `docs/SEED_DATA.md`.
+4. Frontend: add functions to `services/api.js`, replace local-state and `alert()` stubs with API calls, no dead buttons.
+5. Verify: targeted pytest, `python tests/test_all_roles_end_to_end.py`, `npm run build`, manual role walkthrough.
+6. Append "As built" block here, then commit one feature per commit, stage files individually, no push.
+
+## Risks
+- Docker was not running at audit time, so nothing was executed.
+- Handover docs show mojibake (encoding). Treat as display only.
+- `FrontDeskWorkstation.jsx` is 1842 lines, so edits need targeted ranges.
+- Untracked: `.kiro/`, `graphify-out/`. Modified: `.gitignore`. Not mine, do not stage.
+
+## Phase log
+(append per phase: done, open, risky)
