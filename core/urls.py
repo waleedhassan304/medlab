@@ -18,6 +18,10 @@ from core.views_clinician import (
     DoctorDashboardView, DoctorRosterView, DoctorAnalyticsView, DoctorReportsZipView, CommissionStatementView,
     PathologistQueueView, CriticalNotificationListView, ProfileView
 )
+from core.views_patient import (
+    PatientRegisterView, PatientDashboardView, SlotsView, BookingsView, BookingCancelView, BookingTrackView, ReportsVaultView,
+    ShareLinkView, SharedReportView, BiomarkersView, HomeVisitStaffView, PhlebotomistTodayView, VisitActionView
+)
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
     TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
@@ -51,6 +55,20 @@ urlpatterns = [
     path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/patient/register/', PatientRegisterView.as_view()),
+    path('api/patient/dashboard/', PatientDashboardView.as_view()),
+    path('api/patient/slots/', SlotsView.as_view()),
+    path('api/patient/bookings/', BookingsView.as_view()),
+    path('api/patient/bookings/<int:pk>/cancel/', BookingCancelView.as_view()),
+    path('api/patient/bookings/<int:pk>/track/', BookingTrackView.as_view()),
+    path('api/patient/reports/', ReportsVaultView.as_view()),
+    path('api/patient/reports/<int:order_id>/share/', ShareLinkView.as_view()),
+    path('api/share/<str:token>/', SharedReportView.as_view()),
+    path('api/patient/biomarkers/', BiomarkersView.as_view()),
+    path('api/home-visits/', HomeVisitStaffView.as_view()),
+    path('api/home-visits/<int:pk>/assign/', HomeVisitStaffView.as_view()),
+    path('api/phlebotomist/today/', PhlebotomistTodayView.as_view()),
+    path('api/phlebotomist/visits/<int:pk>/<str:act>/', VisitActionView.as_view()),
     path('api/doctor/dashboard/', DoctorDashboardView.as_view()),
     path('api/doctor/roster/', DoctorRosterView.as_view()),
     path('api/doctor/analytics/', DoctorAnalyticsView.as_view()),
