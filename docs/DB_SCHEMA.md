@@ -8,7 +8,7 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 ### accounts
 `User` (extends `AbstractUser`)
 - role (`RoleChoices`: SUPER_ADMIN, LAB_ADMIN, FINANCE, PATHOLOGIST, TECHNOLOGIST, TECHNICIAN, RECEPTIONIST, PHLEBOTOMIST, REFERRING_DOCTOR, PATIENT; default TECHNICIAN), employee_id (unique, null), cnic, council_registration_number, phone_number
-- assigned_branch FK `branches.Branch` (SET_NULL), is_mfa_enforced, digital_signature (image)
+- assigned_branch FK `branches.Branch` (SET_NULL), is_mfa_enforced, digital_signature (image), mfa_secret (signed TOTP secret, empty when off), preferences (JSON)
 
 ### branches
 `Branch`: code (unique), name, branch_type, city, address, phone, email, phc_license_number, phc_license_expiry, daily_capacity, is_active, created_at
@@ -21,13 +21,14 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 
 ### clinical
 - `Patient`: mr_number (unique), full_name, father_or_husband_name, gender, date_of_birth, age_years, cnic (indexed), phone_number (indexed), secondary_phone, email, address, city, known_allergies, clinical_history, registered_branch FK, user_account 1:1 User (portal login), created_at
-- `DiagnosticOrder`: order_number (unique), patient FK, branch FK, referring_doctor FK User, doctor_name_free_text, priority, status, clinical_notes, icd10_code, profiles M2M, analytes M2M, order_items_json, narrative_report, total_amount, discount_amount, net_payable, created_at
+- `DiagnosticOrder`: order_number (unique), patient FK, branch FK, referring_doctor FK User, doctor_name_free_text, priority, status, clinical_notes, icd10_code, profiles M2M, analytes M2M, order_items_json, security_code (unique, public MED-XXXX-XXXX), report_hash (SHA-256 of signed results), narrative_report, total_amount, discount_amount, net_payable, created_at
 - `Specimen`: barcode (unique), order FK, tube_type, department FK, collector FK User, collected_at, received_at_bench, technician_receiver FK User, status, rejection_reason, rejection_code
 - `HomeCollectionRequest`: patient FK, branch FK, order 1:1 DiagnosticOrder (null), address, scheduled_slot (indexed), phlebotomist FK User (null), status (REQUESTED, ASSIGNED, EN_ROUTE, ARRIVED, COLLECTED, CANCELLED), latitude, longitude, location_updated_at, created_at
 - `Result`: specimen FK, analyte FK, measured_value, numeric_value, unit, reference_range_display, is_critical_high, is_critical_low, is_abnormal, delta_flag, delta_previous_value, technician FK, verified_by FK, verified_at, created_at
 
 ### finance
-- `Invoice`: invoice_number (unique), order 1:1 DiagnosticOrder, patient FK, branch FK, cashier FK, gross_amount, discount_amount, discount_reason, net_amount, paid_amount, dues_amount, is_fully_paid, created_at
+- `CorporateClient`: name (unique), client_type, contract_discount_pct, credit_limit, contact_email, is_active
+- `Invoice`: corporate_client FK (null), claim_status, employee_ref, preauth_ref, invoice_number (unique), order 1:1 DiagnosticOrder, patient FK, branch FK, cashier FK, gross_amount, discount_amount, discount_reason, net_amount, paid_amount, dues_amount, is_fully_paid, created_at
 - `Payment`: invoice FK, amount, payment_method, transaction_reference, created_at
 - `DoctorCommissionRule`: doctor FK, rule_type, percentage_rate, flat_fee_per_profile, minimum_invoice_threshold, is_active
 - `DoctorCommissionEntry`: doctor FK, order FK, invoice FK, billed_amount, commission_earned, is_settled, settlement_reference, payout_batch FK (null), created_at
@@ -62,9 +63,6 @@ Nothing here exists yet. Each item is created in the phase named, and only if th
 
 Table or field | Phase | Page | Why it is needed
 ---|---|---|---
-`CorporateClient`: name, client_type, credit_limit, contact_email, is_active. Plus nullable `Invoice.corporate_client` FK. | 25 | 55 | B2B billing. Reuses `Invoice`, no second invoice table.
-`User.preferences` (JSON, default dict) | 25 | 58 | Settings and language, no per-setting columns.
-`DiagnosticOrder.report_hash` (char 64, blank), set when signed | 25 | 60 | Public QR verification. Skipped if the code already stores a hash.
 
 Out of scope for new tables: rejection and redraw (use `Specimen.status` and `rejection_*`), shift handover (`ShiftAttendance.handover_notes`), PHC hub (`Branch.phc_*`), commission rules UI (`DoctorCommissionRule`), HL7 hub (no storage, logs only).
 
@@ -72,3 +70,4 @@ Built in Phase 20: `InventoryItem`, `DailyCashClose`, `PayoutBatch` (+ `DoctorCo
 Built in Phase 21: `CriticalNotification`. Rejection and redraw use `Specimen` (status REJECTED, rejection_code) plus a new `Specimen` row in PENDING_DRAW on the same order.
 Built in Phase 23: `DiagnosticOrder.narrative_report`. A pathologist signature is recorded as `Result.verified_by` and `verified_at` plus an `order.sign` audit entry.
 Built in Phase 24: `HomeCollectionRequest`. A cancelled home order keeps its invoice with dues set to 0.
+Built in Phase 25: all remaining planned items. Section 2 is now empty. Tokens: `authtoken_token.created` is checked against 12 hours. Offline sync idempotency keys are `AuditLog` rows with action `sync.applied`.
