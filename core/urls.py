@@ -30,6 +30,7 @@ from core.views_system import SyncBatchView, MaintenanceView, SopPdfView
 from core.views_public import VerifyView, CertificateView, FraudReportView
 from core.views_b2b import ClientViewSet, ClaimsView, ClaimActionView, OverviewView, InvoiceGenerateView, ClaimExportView, PaymentView
 from core.views_patientdocs import PatientInvoicesView, DocumentsView, DocumentFileView
+from core.views_compliance import EquipmentViewSet, SopViewSet, CredentialViewSet, PhcBundleView
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
     TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
@@ -51,6 +52,9 @@ router.register(r'commissions', DoctorCommissionEntryViewSet)
 router.register(r'shifts', ShiftRosterViewSet)
 router.register(r'qc-runs', QualityControlRunViewSet)
 router.register(r'incidents', AdverseIncidentViewSet)
+router.register(r'equipment', EquipmentViewSet)
+router.register(r'sops', SopViewSet)
+router.register(r'credentials', CredentialViewSet, basename='credential')
 router.register(r'reference-intervals', ReferenceIntervalViewSet)
 router.register(r'commission-rules', DoctorCommissionRuleViewSet)
 router.register(r'audit-log', AuditLogViewSet)
@@ -123,6 +127,7 @@ urlpatterns = [
     path('api/reports/test-analytics/', TestAnalyticsView.as_view()),
     path('api/reports/phc-readiness/', PhcReadinessView.as_view()),
     path('api/reports/phc-readiness/export/', PhcExportView.as_view()),
+    path('api/reports/phc-readiness/bundle/', PhcBundleView.as_view()),
     path('api/hl7/messages/', HL7MessagesView.as_view(), name='hl7-messages'),
     path('api/reports/consolidated-pnl/', ConsolidatedPnLView.as_view(), name='consolidated-pnl'),
     path('api/hl7/ingest/', HL7IngestionView.as_view(), name='hl7-ingest'),
