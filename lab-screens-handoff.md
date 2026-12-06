@@ -37,7 +37,7 @@ Missing API surfaces seen in `core/urls.py`: audit log, inventory, B2B clients/i
 Phase | Scope | Status
 ---|---|---
 18 | Click-level audit of all 60 pages per role with a Playwright or vitest smoke script, produce `lab-screens-gap-audit.md` | Done (static + API, no browser pass), see `lab-screens-gap-audit.md`
-19 | Super Admin: RBAC users, commission rules, audit log, branches, HL7 hub, P&L (pages 1-7, 56) | Not started
+19 | Role enforcement plus Super Admin pages 1-7, 56 | Done (API smoke tested, 10 Django tests; no browser click-through)
 20 | Lab Admin: shifts, reconciliation, dues, payouts, analytics, PHC, inventory, incidents (pages 8-18) | Not started
 21 | Technician: accessioning, rejection/redraw, QC entry, handover, critical notify (19-27) | Not started
 22 | Front Desk: collection desk, pickup, dues, cash close (28-37) | Not started
@@ -67,3 +67,18 @@ Result: 16 pages Built, 33 Gap, 11 Missing. 21 dead buttons.
 Open: browser click-through not done. `GET /api/auth/me/` returns 400.
 Risky: ALL roles can read and write ALL endpoints (no DRF role permissions). Phase 19 must start with this before more features, since later phases add finance and audit data.
 Needs `pip install requests` in the venv for the audit script.
+
+### Phase 19 (role enforcement and Super Admin)
+Done:
+- Real auth: DRF token (`authtoken`), `Authorization: Token x`. Login, logout and `auth/me` fixed. Every view was `AllowAny` before; now `IsAuthenticated` plus `RoleAccess` (`apps/accounts/permissions.py`) with branch, doctor and patient scoping (`BranchScopedMixin`). Only login, health ping and maintenance are public.
+- New role `FINANCE` (seed finance user uses it). New `compliance.AuditLog` (insert only) and `log_action` helper. Logged: login, user, branch, profile, analyte and rule changes, discount change, order verify and sign, commission settle, HL7 ingest, audit export.
+- New endpoints: `commission-rules`, `reference-intervals`, `audit-log` (+`export`), `reports/consolidated-pnl`, `hl7/messages`, user `set_password` and `deactivate` with last Super Admin guard.
+- `SuperAdminDashboard.jsx` rewritten: pages 1 to 7 and 56 all use live API, no `alert()`.
+- Tests: `apps/accounts/test_permissions.py` (10 tests, run `docker compose exec web python manage.py test apps.accounts.test_permissions`). `tests/audit_roles.py` now uses tokens.
+Open:
+- No browser click-through of the new UI (only `docker compose build frontend` and API smoke tests).
+- `sign_report` PIN check is weak (`pin != '1234' and len(pin) < 4`), not touched. Fix with Pathologist phase.
+- Legacy scripts in `tests/` (`run_e2e_verification`, `test_screen_specifications_e2e`, `test_all_roles_end_to_end`) do not call the API, so they say nothing about role enforcement.
+- Patients with no `registered_branch` are hidden from branch staff. Cross-branch patient lookup (page 30) needs a decision.
+- Token has no expiry (shortcut, upgrade with MFA in phase 25).
+Risky: other workstations were smoke tested at API level only (receptionist order, tech, pathologist, phlebotomist, doctor, finance). Click them in a browser before relying on them.
