@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import FinanceOps from './FinanceOps';
 import { Building, FileText, CheckCircle2, AlertTriangle, Download, Plus } from 'lucide-react';
 import {
   getB2bClients, saveB2bClient, getB2bOverview, getB2bClaims, createB2bClaim, b2bClaimAction, generateB2bInvoice,
@@ -119,6 +120,7 @@ export default function CorporateFinanceWorkstation() {
         </div>
         <p className="text-xs text-slate-500">Payments are applied to approved claims, oldest first. No bank or insurer connection: amounts and references are entered by hand.</p>
       </div>
+      <FinanceOps say={say} b2b />
     </div>
   );
 }
