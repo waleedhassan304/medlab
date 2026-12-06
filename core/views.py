@@ -30,6 +30,8 @@ from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
 from apps.clinical import result_rules
 from apps.compliance import westgard
+from apps.finance.commission import accrue_commission
+from apps.clinical.verification import seal_order
 from apps.compliance.models import CriticalNotification
 from apps.shifts.rules import validate_shift
 from apps.finance.models import Payment as _Payment
@@ -387,10 +389,6 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             except Exception:
                 pass
 
-        try:
-            calculate_doctor_commission_task.delay(order.id)
-        except Exception:
-            pass
         return Response({"status": "SUCCESS", "message": f"Order {order.order_number} verified and released to Pathologist queue."})
 
     @action(detail=True, methods=['post'])
@@ -419,6 +417,8 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             order.status = OrderStatus.DELIVERED
             order.save(update_fields=['status'])
             log_action(request, 'order.sign', order, {'order_number': order.order_number, 'released_with_pending_critical': bool(crit_open.exists()), 'reason': reason[:200]})
+            seal_order(order)
+            accrue_commission(order)
 
         # Build the signed PDF and email it through the existing task (SMTP only, no SMS)
         try:
@@ -681,19 +681,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             if card_paid > 0:
                 Payment.objects.create(invoice=inv, amount=card_paid, payment_method=PaymentMethod.CARD)
 
-            # 7. Accrue Doctor Commission if applicable
-            if doctor:
-                comm_pct = Decimal("15.00")
-                comm_earned = (final_net_payable * comm_pct) / Decimal("100.00")
-                DoctorCommissionEntry.objects.create(
-                    doctor=doctor,
-                    order=order,
-                    invoice=inv,
-                    billed_amount=final_net_payable,
-                    commission_earned=comm_earned,
-                    is_settled=False
-                )
-
+            # Commission accrues when the report is released and the invoice is paid (apps/finance/commission.py)
             token_number = f"P-{(order_count % 100) + 1:03d}"
 
             return Response({
@@ -901,6 +889,8 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def collect(self, request, pk=None):
         """Pages 12 and 36: record a payment against an open invoice."""
         inv = self.get_object()
+        if inv.corporate_client_id:
+            return Response({"error": "This is a corporate claim. Record the client's payment in the corporate billing screen."}, status=status.HTTP_409_CONFLICT)
         try:
             amount = Decimal(str(request.data.get('amount')))
         except Exception:
@@ -919,6 +909,7 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             inv.is_fully_paid = inv.dues_amount <= 0
             inv.save(update_fields=['paid_amount', 'dues_amount', 'is_fully_paid'])
             log_action(request, 'invoice.collect', inv, {'amount': str(amount), 'method': method})
+            accrue_commission(inv.order)
         return Response({"status": "SUCCESS", "invoice_number": inv.invoice_number, "paid_amount": float(inv.paid_amount), "dues_amount": float(inv.dues_amount)})
 
 class PaymentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
@@ -1116,138 +1107,6 @@ class HealthPingView(APIView):
         }, status=status.HTTP_200_OK)
 
 
-class SyncBatchView(APIView):
-    """
-    Page 59: Offline Local Cache Synchronizer.
-    Receives batch of locally queued actions (SQLite / IndexedDB buffer),
-    applies idempotency keys, and returns per-action status.
-    """
-    permission_classes = [permissions.IsAuthenticated, RoleAccess]
-    read_roles = ALL_STAFF + ['REFERRING_DOCTOR']
-    write_roles = ALL_STAFF + ['REFERRING_DOCTOR']
-
-    def post(self, request):
-        actions = request.data.get('actions', [])
-        results = []
-        for act in actions:
-            client_id = act.get('client_id')
-            action_type = act.get('type')
-            # Mock idempotency validation & resolution
-            results.append({
-                "client_id": client_id,
-                "action": action_type,
-                "status": "APPLIED",
-                "message": "Synchronized into central transactional database."
-            })
-        return Response({
-            "total_received": len(actions),
-            "applied_count": len(results),
-            "results": results
-        }, status=status.HTTP_200_OK)
-
-
-class SystemMaintenanceView(APIView):
-    """
-    Page 59: System Maintenance Window & Downtime Protocol Endpoint.
-    """
-    permission_classes = [permissions.AllowAny]
-
-    def get(self, request):
-        return Response({
-            "maintenance_active": False,
-            "read_only_mode": False,
-            "next_scheduled_window": "2026-11-15T02:00:00Z",
-            "emergency_downtime_sop": "SOP-ADM-18 (Physical Paper Downtime Protocol)",
-            "hotline": "+92 42 111-MEDLAB (633-522)"
-        }, status=status.HTTP_200_OK)
-
-
-class AuthLoginView(APIView):
-    """
-    Enterprise Authentication Endpoint.
-    Validates credentials against PostgreSQL with Argon2id / PBKDF2 hash,
-    and returns user identity, assigned role, branch, and default workstation routing.
-    """
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        username = request.data.get('username', '').strip()
-        password = request.data.get('password', '').strip()
-
-        if not username or not password:
-            return Response(
-                {"error": "Please provide both username and password."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Authenticate with Django auth backend
-        user = authenticate(request, username=username, password=password)
-        if not user:
-            # Fallback check if user entered email instead of username
-            try:
-                user_obj = User.objects.get(email__iexact=username)
-                user = authenticate(request, username=user_obj.username, password=password)
-            except User.DoesNotExist:
-                user = None
-
-        if user:
-            if not user.is_active:
-                log_action(request, 'auth.login_blocked', 'User', {'username': username}, actor=user)
-                return Response(
-                    {"error": "This account is inactive. Please contact Lab Administrator."},
-                    status=status.HTTP_403_FORBIDDEN
-                )
-
-            role_to_workstation = {
-                'SUPER_ADMIN': 'super_admin',
-                'LAB_ADMIN': 'lab_admin',
-                'PATHOLOGIST': 'pathologist',
-                'TECHNOLOGIST': 'technician',
-                'TECHNICIAN': 'technician',
-                'RECEPTIONIST': 'front_desk',
-            'FINANCE': 'finance',
-                'PHLEBOTOMIST': 'phlebotomist',
-                'REFERRING_DOCTOR': 'doctor_portal',
-                'PATIENT': 'patient_portal',
-            }
-
-            token, _ = Token.objects.get_or_create(user=user)
-            log_action(request, 'auth.login', 'User', {'username': user.username}, actor=user)
-
-            branch_info = None
-            if user.assigned_branch:
-                branch_info = {
-                    "id": user.assigned_branch.id,
-                    "code": user.assigned_branch.code,
-                    "name": user.assigned_branch.name,
-                    "city": user.assigned_branch.city
-                }
-
-            return Response({
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "first_name": user.first_name,
-                "last_name": user.last_name,
-                "full_name": f"{user.first_name} {user.last_name}".strip() or user.username,
-                "role": user.role,
-                "role_display": user.get_role_display() if hasattr(user, 'get_role_display') else user.role,
-                "default_workstation": role_to_workstation.get(user.role, 'technician'),
-                "employee_id": user.employee_id or "",
-                "council_registration_number": user.council_registration_number or "",
-                "assigned_branch": branch_info,
-                "is_staff": user.is_staff,
-                "is_superuser": user.is_superuser,
-                "token": token.key
-            }, status=status.HTTP_200_OK)
-
-        log_action(request, 'auth.login_failed', 'User', {'username': username[:60]})
-        return Response(
-            {"error": "Invalid credentials. Default test password is 'MedLab2026!'."},
-            status=status.HTTP_401_UNAUTHORIZED
-        )
-
-
 class AuthLogoutView(APIView):
     """
     Session Termination & Invalidation Endpoint.
@@ -1305,7 +1164,9 @@ class AuthMeView(APIView):
                 "council_registration_number": user.council_registration_number or "",
                 "assigned_branch": branch_info,
                 "is_staff": user.is_staff,
-                "is_superuser": user.is_superuser
+                "is_superuser": user.is_superuser,
+                "mfa_enabled": bool(user.mfa_secret),
+                "preferences": user.preferences or {}
             }, status=status.HTTP_200_OK)
         except User.DoesNotExist:
             return Response({"error": "User does not exist"}, status=status.HTTP_404_NOT_FOUND)
