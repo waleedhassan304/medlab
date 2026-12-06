@@ -75,3 +75,11 @@ Built in Phase 25: all remaining planned items. Section 2 is now empty. Tokens: 
 ## Phase 29 addition: clinical_patientdocument
 
 Columns: id, patient (FK Patient), kind (ID_CARD, INSURANCE, OTHER), file (private upload), original_name, uploaded_by (FK User, nullable), uploaded_at. Files are served only by the authenticated view /api/patient-documents/<id>/file/. Migration: clinical 0006.
+
+## Phase 30 additions (compliance hub, migration compliance 0005)
+
+- compliance_equipment: branch, department, name, serial_number (unique per branch), is_active.
+- compliance_calibrationlog: equipment, performed_by, performed_at, passed, next_due, notes. Result entry and QC are locked (HTTP 423, CALIBRATION_LOCK) for a department that has equipment but no unit with a passing, in-date calibration.
+- compliance_sopdocument (unique branch, title, version) and compliance_sopacknowledgement (unique sop, user).
+- compliance_staffcredential: user, title, number, expiry_date.
+- compliance_adverseincident.assigned_to (nullable FK User) for RCA tasks.
