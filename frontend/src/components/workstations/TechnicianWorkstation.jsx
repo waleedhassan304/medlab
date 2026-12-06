@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Activity, Clock, ScanLine, ListChecks, FlaskConical, Ban, PhoneCall, CheckCircle2, AlertTriangle, Save } from 'lucide-react';
 import {
   getBenchShift, clockIn, clockOut, getBenchDashboard, getWorklist, lookupSpecimen, getSpecimensByStatus,
-  accessionSpecimen, rejectSpecimen, enterResult, verifyOrder, getQcRuns, recordQcRun, saveQcCorrectiveAction,
+  accessionSpecimen, rejectSpecimen, enterResult, verifyOrder, getQcRuns, recordQcRun, saveQcCorrectiveAction, getQcSeries,
   getCriticalResults, notifyCriticalResult, getAnalytes
 } from '../../services/api';
 
@@ -16,6 +16,17 @@ const Card = ({ label, value, tone = 'text-slate-900' }) => (
 const REJECT_REASONS = [['HEMOLYZED', 'Hemolyzed'], ['CLOTTED', 'Clotted'], ['INSUFFICIENT', 'Insufficient volume'], ['WRONG_TUBE', 'Wrong tube'], ['LEAKING', 'Leaking'], ['UNLABELLED', 'Unlabelled'], ['STABILITY_EXCEEDED', 'Stability exceeded'], ['OTHER', 'Other']];
 const fmt = (d) => (d ? new Date(d).toLocaleString() : '-');
 
+const LJChart = ({ data, onClose }) => {
+  const { mean, sd, points } = data;
+  if (!points.length || !sd) return <div className="text-xs text-slate-500">No QC points for this analyte yet.</div>;
+  const W = 640, H = 220, y = (v) => H / 2 - ((v - mean) / sd) * (H / 8), x = (i) => 30 + (i * (W - 50)) / Math.max(points.length - 1, 1);
+  return (<div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4"><div className="flex justify-between text-xs font-bold mb-2"><span>Levey-Jennings: {data.level || 'all levels'} (mean {mean}, SD {sd})</span><button className="text-slate-500" onClick={onClose}>Close</button></div>
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Levey-Jennings chart">
+      {[-3, -2, -1, 0, 1, 2, 3].map((k) => (<g key={k}><line x1="30" x2={W - 20} y1={y(mean + k * sd)} y2={y(mean + k * sd)} stroke={Math.abs(k) === 3 ? '#e11d48' : Math.abs(k) === 2 ? '#f59e0b' : k === 0 ? '#059669' : '#cbd5e1'} strokeDasharray={k === 0 ? '' : '4'} /><text x="2" y={y(mean + k * sd) + 3} fontSize="9">{k === 0 ? 'mean' : `${k > 0 ? '+' : ''}${k}SD`}</text></g>))}
+      <polyline fill="none" stroke="#334155" points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} />
+      {points.map((p, i) => (<circle key={p.id} cx={x(i)} cy={y(p.value)} r="4" fill={p.in_control ? '#059669' : '#e11d48'}><title>{`${p.value} (z ${p.z}) ${p.rule}`}</title></circle>))}
+    </svg></div>);
+};
 export default function TechnicianWorkstation() {
   const [tab, setTab] = useState('dashboard');
   const [notice, setNotice] = useState(null);
@@ -44,6 +55,8 @@ export default function TechnicianWorkstation() {
   const loadDash = useCallback(async () => { const r = await getBenchDashboard(); r.success ? setDash(r.data) : say(false, r.error); }, []);
   const loadAccession = useCallback(async () => setToAccession(await getSpecimensByStatus('COLLECTED')), []);
   const loadWork = useCallback(async () => { const r = await getWorklist(); r.success ? setWork(r.data) : say(false, r.error); }, []);
+  const [chart, setChart] = useState(null);
+  const showChart = async (analyte, level) => { const r = await getQcSeries(analyte, level); if (r.success) setChart({ ...r.data, level }); };
   const loadQc = useCallback(async () => setQc(await getQcRuns()), []);
   const loadCrit = useCallback(async () => { const r = await getCriticalResults(); r.success ? setCrit(r.data) : say(false, r.error); }, []);
 
@@ -79,11 +92,16 @@ export default function TechnicianWorkstation() {
     setActive(r.data); setValues({}); setDeltas({}); setTab('entry');
   };
   const saveValue = async (res, confirmed = false) => {
-    const r = await enterResult(res.id, values[res.id], confirmed);
+    let reason = '';
+    if ((res.measured_value || '') !== '' && String(res.measured_value) !== String(values[res.id])) {
+      reason = window.prompt(`Reason for changing ${res.analyte_name} (min 5 characters):`) || '';
+      if (reason.trim().length < 5) { say(false, 'A reason of at least 5 characters is required to change a saved value.'); return; }
+    }
+    const r = await enterResult(res.id, values[res.id], confirmed, reason);
     if (r.success) {
       setDeltas({ ...deltas, [res.id]: null });
       const l = await lookupSpecimen(active.barcode); if (l.success) setActive(l.data);
-      say(true, `${res.analyte_name} saved.`);
+      say(true, r.data.auto_verified ? `${res.analyte_name} saved. All results are in range, so the order was auto-verified for the pathologist.` : `${res.analyte_name} saved.${r.data.derived && r.data.derived.length ? ' Calculated results were filled in.' : ''}`);
     } else if (r.error && r.error.includes('Delta')) {
       const again = await enterResult(res.id, values[res.id], false);
       setDeltas({ ...deltas, [res.id]: again.error });
@@ -220,8 +238,9 @@ export default function TechnicianWorkstation() {
             <button className={btnCls}><Save className="w-3.5 h-3.5" /> Evaluate and save run</button>
           </form>
           {lastQc && !lastQc.is_in_control && !lastQc.corrective_action && <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs font-semibold text-rose-900">QC locked: {lastQc.analyte_name} run rejected ({lastQc.westgard_rule_evaluation}). Record the corrective action below.</div>}
+          {chart && <LJChart data={chart} onClose={() => setChart(null)} />}
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6"><table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Time</th><th className="py-2 px-3">Analyte</th><th className="py-2 px-3">Value</th><th className="py-2 px-3">z</th><th className="py-2 px-3">Rule</th><th className="py-2 px-3">Status</th><th className="py-2 px-3">Corrective action</th></tr></thead>
-            <tbody className="divide-y">{qc.map((r) => (<tr key={r.id}><td className="py-2 px-3">{fmt(r.created_at)}</td><td className="py-2 px-3">{r.analyte_name}</td><td className="py-2 px-3 font-mono">{r.measured_value}</td><td className="py-2 px-3 font-mono">{r.z_score}</td><td className="py-2 px-3">{r.westgard_rule_evaluation}</td>
+            <tbody className="divide-y">{qc.map((r) => (<tr key={r.id}><td className="py-2 px-3">{fmt(r.created_at)}</td><td className="py-2 px-3"><button className="underline text-emerald-700" onClick={() => showChart(r.analyte, r.control_level)}>{r.analyte_name}</button></td><td className="py-2 px-3 font-mono">{r.measured_value}</td><td className="py-2 px-3 font-mono">{r.z_score}</td><td className="py-2 px-3">{r.westgard_rule_evaluation}</td>
               <td className={`py-2 px-3 font-bold ${r.is_in_control ? 'text-emerald-700' : 'text-rose-700'}`}>{r.is_in_control ? 'In control' : 'Rejected'}</td>
               <td className="py-2 px-3">{r.is_in_control ? '-' : r.corrective_action ? r.corrective_action : (<div className="flex gap-2"><input aria-label="Corrective action" className={inputCls} value={fix[r.id] || ''} onChange={(e) => setFix({ ...fix, [r.id]: e.target.value })} /><button className={btnCls} onClick={() => saveFix(r)}>Log</button></div>)}</td></tr>))}</tbody></table></div>
         </div>
