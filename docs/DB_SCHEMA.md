@@ -87,3 +87,12 @@ Columns: id, patient (FK Patient), kind (ID_CARD, INSURANCE, OTHER), file (priva
 ## Phase 31 additions (shift-based assignment, migration clinical 0007)
 
 clinical_diagnosticorder gains three nullable FKs to User: assigned_phlebotomist, assigned_technician, assigned_pathologist. Set at order creation from the published rosters that cover the current time (and were not clocked out). Every 5 minutes the Celery task apps.shifts.tasks.reassign_shift_work moves open work off anyone with less than 30 minutes of shift left to the least loaded person on shift with more time. Each move is an AuditLog row (order.reassigned).
+
+## Phase 33 additions (finance operations)
+
+- finance_expense: branch, category, description, amount, spent_on, recorded_by. Included in the consolidated P&L (expenses, net_profit).
+- finance_commissionagent: name, phone, percentage_rate, is_active.
+- finance_agentcommissionentry: agent, order (one per order), billed_amount, commission_earned, is_settled, settlement_reference. Accrues when the order is DELIVERED and the invoice is paid in full.
+- clinical_diagnosticorder.agent (nullable FK).
+- accounts_user.bank_account_title and bank_iban: shown in the doctor payout CSV.
+- Refunds add no table: a negative finance_payment plus a matching reduction of the invoice net and paid amounts.
