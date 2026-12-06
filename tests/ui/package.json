@@ -1,1 +1,1 @@
-{"name":"medlab-ui-smoke","private":true,"type":"module","scripts":{"smoke":"node click_through.mjs"},"devDependencies":{"playwright-core":"^1.48.0"}}
+{"name":"medlab-ui-smoke","private":true,"type":"module","scripts":{"smoke":"node click_through.mjs","forms":"node forms.mjs"},"devDependencies":{"playwright-core":"^1.48.0"}}
