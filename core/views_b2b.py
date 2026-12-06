@@ -9,6 +9,7 @@ from django.db import models, transaction
 from django.http import HttpResponse
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -276,3 +277,51 @@ class PaymentView(B2BView):
             left -= take
         log_action(request, 'b2b.payment', client, {'amount': str(amount), 'reference': ref})
         return Response({'status': 'SUCCESS', 'applied': applied, 'remaining_outstanding': float(owed - amount)})
+
+
+class RemittanceImportView(B2BView):
+    """Bank remittance advice as CSV (invoice_number, amount, reference). Each row pays one approved claim of the client.
+    Rows that cannot be applied are reported and skipped, the rest are saved. No bank or insurer gateway is called."""
+    parser_classes = [MultiPartParser, FormParser]
+    MAX_BYTES, MAX_ROWS = 1024 * 1024, 500
+
+    def post(self, request):
+        client = CorporateClient.objects.filter(pk=request.data.get('client')).first()
+        f = request.FILES.get('file')
+        if not client or not f:
+            raise ValidationError({'error': 'Choose a client and a CSV file.'})
+        if f.size > self.MAX_BYTES:
+            raise ValidationError({'file': 'The file must be 1 MB or smaller.'})
+        try:
+            rows = list(csv.DictReader(io.StringIO(f.read().decode('utf-8-sig'))))
+        except Exception:
+            raise ValidationError({'file': 'The file is not readable UTF-8 CSV.'})
+        if len(rows) > self.MAX_ROWS or not rows or not {'invoice_number', 'amount', 'reference'} <= set(rows[0].keys()):
+            raise ValidationError({'file': 'Use up to 500 rows with the columns invoice_number, amount, reference.'})
+        applied, failed = [], []
+        for n, row in enumerate(rows, start=2):
+            try:
+                amount = money(Decimal(str(row['amount']).strip()))
+                ref = str(row['reference']).strip()[:100]
+                if amount <= 0 or not ref:
+                    raise ValueError('amount and reference are required')
+                with transaction.atomic():
+                    c = scoped_invoices(request).select_for_update(of=('self',)).filter(
+                        corporate_client=client, invoice_number=str(row['invoice_number']).strip(), claim_status='APPROVED').first()
+                    if not c:
+                        raise ValueError('no approved claim with this invoice number for the client')
+                    if amount > c.dues_amount:
+                        raise ValueError(f'amount is above the PKR {c.dues_amount} outstanding')
+                    Payment.objects.create(invoice=c, amount=amount, payment_method='BANK_TRANSFER', transaction_reference=ref)
+                    c.paid_amount += amount
+                    c.dues_amount -= amount
+                    if c.dues_amount <= 0:
+                        c.claim_status, c.is_fully_paid = 'PAID', True
+                    c.save(update_fields=['paid_amount', 'dues_amount', 'claim_status', 'is_fully_paid'])
+                    if c.is_fully_paid:
+                        accrue_commission(DiagnosticOrder.objects.get(pk=c.order_id))
+                applied.append({'row': n, 'invoice': row['invoice_number'].strip(), 'amount': float(amount)})
+            except Exception as e:
+                failed.append({'row': n, 'invoice': str(row.get('invoice_number', '')).strip(), 'error': str(e)[:150]})
+        log_action(request, 'b2b.remittance_import', client, {'applied': len(applied), 'failed': len(failed)})
+        return Response({'applied': applied, 'failed': failed}, status=status.HTTP_200_OK if applied or not failed else status.HTTP_400_BAD_REQUEST)
