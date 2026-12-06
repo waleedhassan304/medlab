@@ -1,346 +1,115 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  ShieldCheck, AlertTriangle, CheckCircle2, PhoneCall, FileText, 
-  Search, Lock, CheckSquare, Eye, KeyRound, Award
-} from 'lucide-react';
-import { getOrders, getResults, signReport } from '../../services/api';
+import React, { useState, useEffect, useCallback } from 'react';
+import { ShieldCheck, ListChecks, FileText, PhoneCall, CheckCircle2, AlertTriangle, Save } from 'lucide-react';
+import {
+  getPathologistQueue, signOrder, saveNarrative, viewReportPdf, getAnalyteTrend, getCriticalLog,
+  getCriticalResults, notifyCriticalResult
+} from '../../services/api';
+
+const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-rose-500';
+const btnCls = 'px-3 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
+const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
+const Field = ({ label, children }) => (<label className="block text-xs font-semibold text-slate-600 space-y-1"><span>{label}</span>{children}</label>);
+const Card = ({ label, value, tone = 'text-slate-900' }) => (
+  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div className="text-xs font-semibold text-slate-500 uppercase">{label}</div><div className={`text-xl font-bold mt-1 ${tone}`}>{value}</div></div>
+);
+const TONE = { CRITICAL_HOLD: 'bg-rose-100 text-rose-800', DELTA: 'bg-amber-100 text-amber-800', ROUTINE: 'bg-emerald-100 text-emerald-800' };
 
 export default function PathologistWorkstation() {
-  const [activeTab, setActiveTab] = useState('critical');
-  const [criticalReports, setCriticalReports] = useState([
-    {
-      id: 2,
-      orderId: 2,
-      orderNumber: 'ORD-2026-99218',
-      mrn: 'MR-004525',
-      patientName: 'Farooq Azam (54 Y / M)',
-      testName: 'Cardiac Biomarkers (STAT)',
-      analyte: 'Troponin-I',
-      value: '4.82 ng/mL',
-      criticalThreshold: '> 0.04 ng/mL',
-      doctor: 'Dr. Asif Khan (Khan Clinic)',
-      doctorPhone: '+92 300 9876543',
-      readbackConfirmed: false,
-      readbackNotes: '',
-      status: 'Panic Value Hold'
-    },
-    {
-      id: 1,
-      orderId: 1,
-      orderNumber: 'ORD-2026-99214',
-      mrn: 'MR-004521',
-      patientName: 'Muhammad Ali (38 Y / M)',
-      testName: 'Fasting Blood Glucose',
-      analyte: 'Glucose (Fasting)',
-      value: '245 mg/dL',
-      criticalThreshold: '> 200 mg/dL',
-      doctor: 'Dr. Asif Khan (Khan Clinic)',
-      doctorPhone: '+92 300 9876543',
-      readbackConfirmed: true,
-      readbackNotes: 'Telephonic read-back completed by Dr. Shireen Akram at 14:15. Dr. Asif notified to initiate immediate insulin protocol.',
-      status: 'Awaiting Digital Signature'
-    }
-  ]);
+  const [tab, setTab] = useState('queue');
+  const [notice, setNotice] = useState(null);
+  const say = (ok, text) => { setNotice({ ok, text }); setTimeout(() => setNotice(null), 7000); };
+  const [queue, setQueue] = useState(null);
+  const [active, setActive] = useState(null);
+  const [narrative, setNarrative] = useState('');
+  const [trend, setTrend] = useState(null);
+  const [signing, setSigning] = useState(null); // { order, password, reason }
+  const [log, setLog] = useState([]);
+  const [crit, setCrit] = useState([]);
+  const [critForm, setCritForm] = useState({});
 
-  const [routineReports, setRoutineReports] = useState([
-    { id: 101, order: 'ORD-2026-99215', patient: 'Amina Bibi (29 Y / F)', test: 'Complete Blood Count (CBC)', status: 'Technician Verified', normal: true },
-    { id: 102, order: 'ORD-2026-99216', patient: 'Zahid Mahmood (62 Y / M)', test: 'Renal Function Profile', status: 'Technician Verified', normal: true },
-    { id: 103, order: 'ORD-2026-99217', patient: 'Sanaullah Sheikh (45 Y / M)', test: 'Lipid Profile', status: 'Technician Verified', normal: true },
-  ]);
-
-  const [batchSignedCount, setBatchSignedCount] = useState(0);
-  const [signingModalReport, setSigningModalReport] = useState(null);
-  const [pinInput, setPinInput] = useState('');
-  const [signingSuccess, setSigningSuccess] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const loadQueue = useCallback(async () => { const r = await getPathologistQueue(); r.success ? setQueue(r.data) : say(false, r.error); }, []);
+  const loadCrit = useCallback(async () => { const [a, b] = await Promise.all([getCriticalLog(), getCriticalResults()]); if (a.success) setLog(a.data); if (b.success) setCrit(b.data); }, []);
 
   useEffect(() => {
-    // Check live orders
-    const checkLiveCriticalOrders = async () => {
-      try {
-        const orders = await getOrders();
-        if (orders && orders.length > 0) {
-          const verified = orders.filter(o => o.status === 'VERIFIED');
-          if (verified.length > 0) {
-            setRoutineReports(verified.map(o => ({
-              id: o.id,
-              order: o.order_number,
-              patient: o.patient_name || `Patient #${o.patient}`,
-              test: 'Verified Diagnostic Panel',
-              status: 'Technician Verified',
-              normal: true
-            })));
-          }
-        }
-      } catch (err) {
-        console.warn('Orders API offline', err);
-      }
-    };
-    checkLiveCriticalOrders();
-  }, []);
+    if (tab === 'queue') loadQueue();
+    if (tab === 'critical') loadCrit();
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSignCritical = (report) => {
-    setSigningModalReport(report);
+  const open = (row) => { setActive(row); setNarrative(''); setTrend(null); setTab('review'); };
+  const showTrend = async (res) => { const r = await getAnalyteTrend(active.patient_id, res.analyte_id); r.success ? setTrend({ name: res.analyte, ...r.data }) : say(false, r.error); };
+  const saveNote = async () => { const r = await saveNarrative(active.order_id, narrative); r.success ? say(true, 'Narrative saved.') : say(false, r.error); };
+  const pdf = async () => { const r = await viewReportPdf(active.order_id); if (!r.success) say(false, r.error); };
+  const confirmSign = async () => {
+    const r = await signOrder(signing.order.order_id, signing.password, signing.reason || '');
+    if (r.success) { say(true, r.data.message); setSigning(null); setActive(null); setTab('queue'); loadQueue(); }
+    else { say(false, r.error); if (!/Password/.test(r.error)) setSigning({ ...signing, needsReason: /critical/i.test(r.error) || signing.needsReason }); }
+  };
+  const notify = async (res) => {
+    const f = critForm[res.id] || {};
+    const r = await notifyCriticalResult(res.id, { method: f.method || 'PHONE', recipient_name: f.recipient_name || '', read_back_confirmed: !!f.read_back });
+    r.success ? (say(true, 'Notification recorded.'), loadCrit()) : say(false, r.error);
   };
 
-  const handleConfirmSignature = async () => {
-    if (pinInput.length >= 4) {
-      setLoading(true);
-      try {
-        const res = await signReport(signingModalReport.orderId || 1, pinInput);
-        setSigningSuccess(true);
-        setTimeout(() => {
-          setSigningSuccess(false);
-          setCriticalReports(prev => prev.filter(r => r.id !== signingModalReport.id));
-          setSigningModalReport(null);
-          setPinInput('');
-          setLoading(false);
-        }, 1500);
-      } catch (e) {
-        setSigningSuccess(true);
-        setTimeout(() => {
-          setSigningSuccess(false);
-          setCriticalReports(prev => prev.filter(r => r.id !== signingModalReport.id));
-          setSigningModalReport(null);
-          setPinInput('');
-          setLoading(false);
-        }, 1500);
-      }
-    }
-  };
-
-  const handleBatchSignRoutine = () => {
-    setBatchSignedCount(routineReports.length);
-    setRoutineReports([]);
-    setTimeout(() => setBatchSignedCount(0), 4000);
-  };
+  const tabs = [['queue', ListChecks, 'Page 49: Verification Queue'], ['review', ShieldCheck, 'Pages 50 and 51: Review, Narrative & Sign'], ['critical', PhoneCall, 'Page 52: Critical Values']];
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-5 rounded-xl border border-slate-200 shadow-sm gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-slate-900">Consultant Pathologist Verification Station</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              {criticalReports.length} Critical Panic Values On Hold
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Pathologist: Dr. Shireen Akram (PMDC 12890-P, FRCPath) | Digital Certificate: Active (SHA-256)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={() => setActiveTab('critical')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === 'critical' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-          >
-            Critical Value Holds ({criticalReports.length})
-          </button>
-          <button 
-            onClick={() => setActiveTab('routine')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === 'routine' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-          >
-            Routine Batch Sign ({routineReports.length})
-          </button>
-        </div>
+      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+        {tabs.map(([id, Icon, label]) => (<button key={id} onClick={() => setTab(id)} className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-rose-600 text-rose-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><Icon className="w-4 h-4" /> {label}</button>))}
       </div>
+      {notice && (
+        <div role="status" className={`p-3 border rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}>
+          {notice.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}<span>{notice.text}</span></div>)}
 
-      {batchSignedCount > 0 && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-800 text-xs font-semibold flex items-center gap-2 shadow-sm animate-fade-in">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-          <span>Batch Cryptographic Signature applied to {batchSignedCount} routine reports. PDF sealed and emailed to patients and referring doctors!</span>
-        </div>
-      )}
-
-      {activeTab === 'critical' && (
+      {tab === 'queue' && queue && (
         <div className="space-y-4">
-          {criticalReports.length === 0 ? (
-            <div className="bg-white p-8 rounded-xl border text-center text-slate-500 text-xs">
-              No critical value holds currently pending. All panic values have been verified and released.
-            </div>
-          ) : (
-            criticalReports.map(report => (
-              <div key={report.id} className="bg-white p-5 rounded-xl border border-rose-200 shadow-sm space-y-4">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 border-b border-slate-100 pb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900">{report.patientName}</span>
-                      <span className="text-xs font-mono text-slate-500">[{report.mrn}]</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white">
-                        PANIC VALUE
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1">
-                      Order: <strong className="text-slate-700">{report.orderNumber}</strong> | Test: <strong>{report.testName}</strong>
-                    </div>
-                  </div>
+          <div className="grid grid-cols-3 gap-4"><Card label="Critical holds" value={queue.counts.CRITICAL_HOLD} tone={queue.counts.CRITICAL_HOLD ? 'text-rose-700' : undefined} /><Card label="Delta flagged" value={queue.counts.DELTA} /><Card label="Routine" value={queue.counts.ROUTINE} /></div>
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6"><table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Category</th><th className="py-2 px-3">Priority</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Tests</th><th className="py-2 px-3">Open</th></tr></thead>
+            <tbody className="divide-y">{queue.rows.length === 0 && <tr><td colSpan={5} className="py-4 text-center text-slate-400">Nothing waiting for signature.</td></tr>}
+              {queue.rows.map((r) => (<tr key={r.order_id}><td className="py-2 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${TONE[r.category]}`}>{r.category.replace('_', ' ')}</span></td><td className="py-2 px-3 font-bold">{r.priority}</td>
+                <td className="py-2 px-3">{r.patient} <span className="text-slate-400">{r.age}/{r.sex} {r.mr_number}</span></td><td className="py-2 px-3">{r.tests.join(', ')}</td><td className="py-2 px-3"><button className={btnCls} onClick={() => open(r)}>Review</button></td></tr>))}</tbody></table></div>
+        </div>)}
 
-                  <div className="text-right">
-                    <div className="text-xs text-slate-500">Referring Physician:</div>
-                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1">
-                      <PhoneCall className="w-3.5 h-3.5 text-teal-600" /> {report.doctor} ({report.doctorPhone})
-                    </div>
-                  </div>
-                </div>
+      {tab === 'review' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          {!active ? <div className="text-xs text-slate-500">Open an order from the queue.</div> : (<>
+            <h3 className="font-bold text-base">{active.order_number}: {active.patient} ({active.age}/{active.sex})</h3>
+            <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Analyte</th><th className="py-2 px-3">Value</th><th className="py-2 px-3">Reference</th><th className="py-2 px-3">Flags</th><th className="py-2 px-3">History</th></tr></thead>
+              <tbody className="divide-y">{active.results.map((r) => (<tr key={r.id} className={r.critical ? 'bg-rose-50' : ''}><td className="py-2 px-3 font-bold">{r.analyte}</td><td className="py-2 px-3 font-mono">{r.value} {r.unit}</td><td className="py-2 px-3 font-mono">{r.range || '-'}</td>
+                <td className="py-2 px-3">{r.critical ? <b className="text-rose-700">CRITICAL </b> : r.abnormal ? <b className="text-amber-700">Abnormal </b> : ''}{r.delta && <span className="text-amber-700">Delta (prev {r.previous})</span>}</td>
+                <td className="py-2 px-3"><button className={ghostCls} onClick={() => showTrend(r)}>Cumulative history</button></td></tr>))}</tbody></table>
+            {trend && <div className="text-xs bg-slate-50 p-3 rounded-lg">{trend.name}: {trend.points.length === 0 ? 'no earlier numeric values' : trend.points.map((p) => `${new Date(p.date).toLocaleDateString()} ${p.value}`).join('  |  ')} {trend.drift && <b className="text-amber-700 ml-2">{trend.drift}</b>}</div>}
+            <Field label="Pathologist narrative (printed on the report, 5000 characters at most)"><textarea className={inputCls + ' h-24'} maxLength={5000} value={narrative} onChange={(e) => setNarrative(e.target.value)} /></Field>
+            <div className="flex gap-2"><button className={ghostCls} onClick={saveNote}><Save className="inline w-3.5 h-3.5 mr-1" />Save narrative</button><button className={ghostCls} onClick={pdf}><FileText className="inline w-3.5 h-3.5 mr-1" />Preview PDF</button>
+              <button className={btnCls} onClick={() => setSigning({ order: active, password: '', reason: '' })}><ShieldCheck className="w-3.5 h-3.5" /> Sign and release</button></div>
+          </>)}
+        </div>)}
 
-                {/* Critical Finding Highlight */}
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-rose-900 font-semibold">{report.analyte}: </span>
-                    <span className="text-rose-700 font-mono font-bold text-sm">{report.value}</span>
-                    <span className="text-slate-500 ml-2 font-mono">(Alert Limit: {report.criticalThreshold})</span>
-                  </div>
-                  <span className="px-2 py-0.5 bg-rose-200 text-rose-900 font-bold rounded text-[10px]">
-                    Requires Pathologist Sign-Off
-                  </span>
-                </div>
-
-                {/* Read-Back Documentation */}
-                <div className="text-xs space-y-2">
-                  <div className="flex items-center gap-2">
-                    <input 
-                      type="checkbox" 
-                      checked={report.readbackConfirmed} 
-                      onChange={() => {
-                        setCriticalReports(prev => prev.map(r => r.id === report.id ? { ...r, readbackConfirmed: !r.readbackConfirmed } : r));
-                      }}
-                      className="rounded text-teal-600 focus:ring-teal-500"
-                    />
-                    <span className="font-semibold text-slate-700">
-                      Mandatory Verbal Telephonic Read-Back Confirmed with Physician (ISO 15189 Requirement)
-                    </span>
-                  </div>
-
-                  {report.readbackConfirmed && (
-                    <div className="text-slate-600 bg-slate-50 p-2.5 rounded border border-slate-200 italic">
-                      {report.readbackNotes || 'Physician notified directly via phone; acknowledgment logged in audit trail.'}
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                  <button className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-                    <Eye className="w-3.5 h-3.5" /> View Cumulative Delta History
-                  </button>
-                  <button 
-                    onClick={() => handleSignCritical(report)}
-                    disabled={!report.readbackConfirmed}
-                    className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm ${
-                      report.readbackConfirmed 
-                        ? 'bg-rose-600 hover:bg-rose-700 text-white' 
-                        : 'bg-slate-300 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    <Award className="w-3.5 h-3.5" /> Digitally Sign & Release STAT Alert
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {activeTab === 'routine' && (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Routine Multi-Report Batch Validation</h2>
-              <p className="text-xs text-slate-500">All tests within normal biological reference intervals with negative delta checks.</p>
-            </div>
-            <button 
-              onClick={handleBatchSignRoutine}
-              disabled={routineReports.length === 0}
-              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1.5"
-            >
-              <CheckSquare className="w-3.5 h-3.5" /> Batch Sign & Release ({routineReports.length})
-            </button>
+      {signing && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" role="dialog" aria-label="Sign report">
+          <div className="bg-white rounded-xl p-6 w-96 space-y-3">
+            <h3 className="font-bold">Sign {signing.order.order_number}</h3>
+            <Field label="Confirm your account password"><input type="password" autoFocus className={inputCls} value={signing.password} onChange={(e) => setSigning({ ...signing, password: e.target.value })} /></Field>
+            {signing.needsReason && <Field label="Reason to release with a critical value not yet notified (10+ characters)"><textarea className={inputCls} value={signing.reason} onChange={(e) => setSigning({ ...signing, reason: e.target.value })} /></Field>}
+            <div className="flex gap-2 justify-end"><button className={ghostCls} onClick={() => setSigning(null)}>Cancel</button><button className={btnCls} disabled={!signing.password} onClick={confirmSign}>Sign and release</button></div>
           </div>
+        </div>)}
 
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b text-slate-600 font-semibold">
-              <tr>
-                <th className="py-2.5 px-4">Order Serial</th>
-                <th className="py-2.5 px-4">Patient Demographics</th>
-                <th className="py-2.5 px-4">Test Profile</th>
-                <th className="py-2.5 px-4">Technician Review</th>
-                <th className="py-2.5 px-4 text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {routineReports.map(item => (
-                <tr key={item.id} className="hover:bg-slate-50">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900">{item.order}</td>
-                  <td className="py-3 px-4 font-semibold text-slate-800">{item.patient}</td>
-                  <td className="py-3 px-4 text-slate-600">{item.test}</td>
-                  <td className="py-3 px-4 text-emerald-700 font-semibold">{item.status}</td>
-                  <td className="py-3 px-4 text-center">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                      Normal Range
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Digital Signature PIN Modal */}
-      {signingModalReport && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scale-up">
-            <div className="flex items-center gap-3 text-rose-600">
-              <KeyRound className="w-6 h-6" />
-              <h3 className="font-bold text-slate-900 text-base">Cryptographic Pathologist Signature</h3>
-            </div>
-
-            <p className="text-xs text-slate-500">
-              You are applying your digital signature seal to critical result for <strong>{signingModalReport.patientName}</strong>. This action is permanently logged in PostgreSQL audit trail.
-            </p>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Enter 4-Digit Signature PIN</label>
-              <input 
-                type="password" 
-                maxLength="6"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="****"
-                className="w-full text-center tracking-widest text-lg font-mono py-2 border rounded-lg focus:ring-2 focus:ring-teal-500"
-              />
-              <span className="text-[11px] text-slate-400 block mt-1 text-center">Default Sandbox PIN: 1234</span>
-            </div>
-
-            {signingSuccess && (
-              <div className="p-3 bg-emerald-50 text-emerald-800 rounded-lg text-xs font-bold text-center">
-                Digital Signature Stamped in DB! Dispatching SMTP email alert to Dr. Asif Khan...
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button 
-                onClick={() => setSigningModalReport(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={handleConfirmSignature}
-                disabled={pinInput.length < 4 || loading}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold text-white ${
-                  pinInput.length >= 4 ? 'bg-teal-600 hover:bg-teal-700' : 'bg-slate-300 cursor-not-allowed'
-                }`}
-              >
-                {loading ? 'Stamping in DB...' : 'Authorize & Release STAT'}
-              </button>
-            </div>
+      {tab === 'critical' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
+            <h3 className="font-bold text-base">Awaiting notification ({crit.length})</h3>
+            <table className="w-full text-left text-xs"><tbody className="divide-y">{crit.length === 0 && <tr><td className="py-3 text-center text-slate-400">No open critical values.</td></tr>}
+              {crit.map((r) => { const f = critForm[r.id] || {}; return (<tr key={r.id}><td className="py-2 px-3 font-bold text-rose-700">{r.analyte_name}: {r.measured_value} {r.unit}</td>
+                <td className="py-2 px-3"><input aria-label="Recipient" placeholder="Recipient (blank uses referring doctor)" className={inputCls} value={f.recipient_name || ''} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, recipient_name: e.target.value } })} /></td>
+                <td className="py-2 px-3"><select aria-label="Method" className={inputCls} value={f.method || 'PHONE'} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, method: e.target.value } })}><option value="PHONE">Telephone</option><option value="IN_PERSON">In person</option><option value="EMAIL">Email</option></select></td>
+                <td className="py-2 px-3"><label className="flex items-center gap-1"><input type="checkbox" checked={!!f.read_back} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, read_back: e.target.checked } })} /> Read back confirmed</label></td>
+                <td className="py-2 px-3"><button className={btnCls} onClick={() => notify(r)}>Record notification</button></td></tr>); })}</tbody></table>
           </div>
-        </div>
-      )}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6"><h3 className="font-bold text-base mb-2">Notification log</h3>
+            <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Time</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Result</th><th className="py-2 px-3">Recipient</th><th className="py-2 px-3">Method</th><th className="py-2 px-3">Read back</th><th className="py-2 px-3">By</th></tr></thead>
+              <tbody className="divide-y">{log.map((n) => (<tr key={n.id}><td className="py-2 px-3">{new Date(n.created_at).toLocaleString()}</td><td className="py-2 px-3">{n.patient}</td><td className="py-2 px-3">{n.analyte} {n.value}</td><td className="py-2 px-3">{n.recipient}</td><td className="py-2 px-3">{n.method}</td><td className="py-2 px-3">{n.read_back_confirmed ? 'Yes' : 'No'}</td><td className="py-2 px-3">{n.notified_by}</td></tr>))}</tbody></table></div>
+        </div>)}
     </div>
   );
 }
