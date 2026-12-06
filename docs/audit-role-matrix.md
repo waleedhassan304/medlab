@@ -4,15 +4,15 @@ Status codes. 200/201 = allowed, 403 = role blocked, 401 = not logged in.
 
 | role | login | workstation | users | branches | departments | profiles | analytes | patients | orders | specimens | results | invoices | payments | commissions | shifts | qc-runs | incidents | api/dashboard/stats/ | api/auth/me/ | api/v1/health/ping | api/v1/system/maintenance | WRITE patients |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| SUPER_ADMIN | 200 | super_admin | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| LAB_ADMIN | 200 | lab_admin | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| PATHOLOGIST | 200 | pathologist | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| TECHNOLOGIST | 200 | technician | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| TECHNICIAN | 200 | technician | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| RECEPTIONIST | 200 | front_desk | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| PHLEBOTOMIST | 200 | phlebotomist | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| FINANCE | 200 | lab_admin | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
-| DOCTOR | 200 | doctor_portal | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 400 | 200 | 200 | 201 |
+| SUPER_ADMIN | 200 | super_admin | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 201 |
+| LAB_ADMIN | 200 | lab_admin | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 201 |
+| PATHOLOGIST | 200 | pathologist | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | 200 | 200 | 200 | 200 | 200 | 200 | 403 |
+| TECHNOLOGIST | 200 | technician | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | 403 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 |
+| TECHNICIAN | 200 | technician | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | 403 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 |
+| RECEPTIONIST | 200 | front_desk | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | 200 | 200 | 200 | 200 | 201 |
+| PHLEBOTOMIST | 200 | phlebotomist | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | 200 | 200 | 200 | 403 |
+| FINANCE | 200 | finance | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | 200 | 403 | 403 | 403 | 200 | 200 | 200 | 200 | 403 |
+| REFERRING_DOCTOR | 200 | doctor_portal | 403 | 403 | 200 | 200 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | 200 | 403 | 403 | 403 | 403 | 200 | 200 | 200 | 403 |
 
-Roles that created a patient: SUPER_ADMIN, LAB_ADMIN, PATHOLOGIST, TECHNOLOGIST, TECHNICIAN, RECEPTIONIST, PHLEBOTOMIST, FINANCE, DOCTOR.
-AUDIT- rows cleaned: 9.
+Roles that created a patient: SUPER_ADMIN, LAB_ADMIN, RECEPTIONIST.
+AUDIT- rows cleaned: 3.
