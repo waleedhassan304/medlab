@@ -1,223 +1,75 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Activity, MapPin, CheckCircle2, AlertTriangle, QrCode, 
-  Thermometer, Clock, Phone, Navigation, Camera, Check
-} from 'lucide-react';
-import { getSpecimens, confirmSpecimenCollection } from '../../services/api';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { MapPin, CheckCircle2, AlertTriangle, Navigation } from 'lucide-react';
+import { getPhlebotomistToday, visitAction } from '../../services/api';
+
+const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-orange-500';
+const btnCls = 'px-3 py-1.5 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold';
+const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
+const Card = ({ label, value }) => (<div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div className="text-xs font-semibold text-slate-500 uppercase">{label}</div><div className="text-xl font-bold mt-1 text-slate-900">{value}</div></div>);
+const TONE = { ASSIGNED: 'bg-sky-100 text-sky-800', EN_ROUTE: 'bg-amber-100 text-amber-800', ARRIVED: 'bg-purple-100 text-purple-800', COLLECTED: 'bg-emerald-100 text-emerald-800' };
 
 export default function PhlebotomistWorkstation() {
-  const [activeTab, setActiveTab] = useState('tasks');
-  const [tasks, setTasks] = useState([
-    {
-      id: 1,
-      specimenId: 1,
-      patientName: 'Khadija Begum (71 Y / F)',
-      address: 'House 42-B, Sector G, DHA Phase 5, Lahore',
-      scheduledTime: '08:30 AM (Fasting Sample)',
-      tests: 'Fasting Lipid Profile, HbA1c, Serum Creatinine',
-      tubes: '1x Lavender EDTA (4mL), 1x Yellow Gel SST (5mL)',
-      phone: '+92 321 8899001',
-      status: 'In Route',
-      temperature: '4.2 C'
-    },
-    {
-      id: 2,
-      specimenId: 2,
-      patientName: 'Haris Mansoor (42 Y / M)',
-      address: 'Office 301, Eden Tower, Main Boulevard, Gulberg, Lahore',
-      scheduledTime: '10:00 AM',
-      tests: 'Complete Blood Count, LFTs, Uric Acid',
-      tubes: '1x Lavender EDTA (4mL), 1x Yellow Gel SST (5mL)',
-      phone: '+92 300 5544332',
-      status: 'Pending',
-      temperature: '4.0 C'
-    }
-  ]);
+  const [data, setData] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const say = (ok, text) => { setNotice({ ok, text }); setTimeout(() => setNotice(null), 8000); };
+  const [form, setForm] = useState({}); // per visit: identity, scanned, temperature, reason
+  const watch = useRef(null);
+  const lastSent = useRef(0);
 
-  const [collectedSuccess, setCollectedSuccess] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const load = useCallback(async () => { const r = await getPhlebotomistToday(); r.success ? setData(r.data) : say(false, r.error); }, []);
+  useEffect(() => { load(); }, [load]);
 
+  // Send the rider's position every 15 seconds while a visit is on the way or on site.
+  const active = data?.visits.find((v) => v.status === 'EN_ROUTE' || v.status === 'ARRIVED');
   useEffect(() => {
-    const loadSpecimens = async () => {
-      try {
-        const specs = await getSpecimens();
-        if (specs && specs.length > 0) {
-          const mapped = specs.map((s, idx) => ({
-            id: s.id,
-            specimenId: s.id,
-            patientName: s.order_patient_name || `Patient #${s.order}`,
-            address: 'DHA Phase 5, Lahore',
-            scheduledTime: 'Morning Batch',
-            tests: s.tube_type || 'Blood Draw',
-            tubes: `Barcode: ${s.barcode}`,
-            phone: '+92 300 1234567',
-            status: s.status === 'COLLECTED' ? 'Collected & Barcoded' : 'In Route',
-            temperature: '4.2 C'
-          }));
-          if (mapped.length > 0) setTasks(mapped);
-        }
-      } catch (err) {
-        console.warn('Specimens API offline', err);
-      }
-    };
-    loadSpecimens();
-  }, []);
+    if (!active || !navigator.geolocation) return undefined;
+    watch.current = navigator.geolocation.watchPosition((pos) => {
+      if (Date.now() - lastSent.current < 15000) return;
+      lastSent.current = Date.now();
+      visitAction(active.id, 'location', { latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) });
+    }, () => {}, { enableHighAccuracy: true });
+    return () => navigator.geolocation.clearWatch(watch.current);
+  }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleMarkCollected = async (taskId, specimenId) => {
-    setLoading(true);
-    try {
-      const res = await confirmSpecimenCollection(specimenId || taskId, '4.2 C');
-      setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'Collected & Barcoded' } : t));
-      setCollectedSuccess(res.message || `Specimen for Task #${taskId} collected! Cold-chain temperature logged at 4.2°C and synced to Central Lab accessioning.`);
-    } catch (e) {
-      setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'Collected & Barcoded' } : t));
-      setCollectedSuccess(`Specimen for Task #${taskId} collected! Cold-chain temperature logged at 4.2°C.`);
-    } finally {
-      setLoading(false);
-      setTimeout(() => setCollectedSuccess(null), 5000);
-    }
+  const f = (id) => form[id] || { identity: false, scanned: '', temperature: '', reason: '' };
+  const set = (id, patch) => setForm({ ...form, [id]: { ...f(id), ...patch } });
+  const act = async (v, name, payload) => {
+    const r = await visitAction(v.id, name, payload);
+    if (r.success) { if (r.data.warning) say(false, r.data.warning); else say(true, 'Done.'); load(); } else say(false, r.error);
+  };
+  const collect = (v) => {
+    const s = f(v.id);
+    act(v, 'collect', { identity_verified: s.identity, tubes: s.scanned.split(/[\s,]+/).filter(Boolean), temperature: s.temperature });
   };
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-5 rounded-xl border border-slate-200 shadow-sm gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-slate-900">Phlebotomist Mobile Field Workstation</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
-              <Thermometer className="w-3.5 h-3.5 text-emerald-600" /> Cold-Chain Box: 4.1 C
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Phlebotomist: Kamran Baig (Staff ID: PHL-08) | Active Vehicle: Honda 125 (LEA-4821)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={() => setActiveTab('tasks')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === 'tasks' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-          >
-            Assigned Home Visits ({tasks.length})
-          </button>
-          <button 
-            onClick={() => setActiveTab('coldchain')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === 'coldchain' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-          >
-            Cold-Chain Telemetry
-          </button>
-        </div>
-      </div>
-
-      {collectedSuccess && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-800 text-xs font-semibold flex items-center gap-2 shadow-sm animate-fade-in">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-          <span>{collectedSuccess}</span>
-        </div>
-      )}
-
-      {activeTab === 'tasks' && (
-        <div className="space-y-4">
-          {tasks.map(task => (
-            <div key={task.id} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 border-b pb-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">{task.patientName}</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                      {task.scheduledTime}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500" />
-                    <span>{task.address}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 rounded text-xs font-bold ${
-                    task.status === 'Collected & Barcoded' 
-                      ? 'bg-emerald-100 text-emerald-800' 
-                      : task.status === 'In Route' 
-                        ? 'bg-sky-100 text-sky-800' 
-                        : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {task.status}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block mb-1">Prescribed Laboratory Tests:</span>
-                  <span className="font-semibold text-slate-800">{task.tests}</span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block mb-1">Required Vacuum Tubes:</span>
-                  <span className="font-mono font-bold text-teal-700">{task.tubes}</span>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row justify-between items-center gap-2 pt-2">
-                <div className="flex items-center gap-2 text-xs text-slate-600">
-                  <Phone className="w-3.5 h-3.5 text-teal-600" />
-                  <span className="font-mono">{task.phone}</span>
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <button className="flex-1 sm:flex-none px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5">
-                    <Navigation className="w-3.5 h-3.5" /> Google Maps GPS
-                  </button>
-                  {task.status !== 'Collected & Barcoded' ? (
-                    <button 
-                      onClick={() => handleMarkCollected(task.id, task.specimenId)}
-                      disabled={loading}
-                      className="flex-1 sm:flex-none px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm"
-                    >
-                      <QrCode className="w-3.5 h-3.5" /> 
-                      <span>{loading ? 'Transmitting...' : 'Scan Barcode & Confirm Collection'}</span>
-                    </button>
-                  ) : (
-                    <span className="text-emerald-600 font-bold text-xs flex items-center gap-1">
-                      <Check className="w-4 h-4" /> Transit to Main Hub
-                    </span>
-                  )}
-                </div>
-              </div>
+      {notice && (<div role="status" className={`p-3 border rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}>{notice.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}<span>{notice.text}</span></div>)}
+      {data && (<>
+        <div className="grid grid-cols-3 gap-4"><Card label="Assigned today" value={data.assigned} /><Card label="Completed" value={data.completed} /><Card label="Pending" value={data.pending} /></div>
+        {data.visits.length === 0 && <div className="text-xs text-slate-500 bg-white border rounded-xl p-6">No home visits assigned for today.</div>}
+        {data.visits.map((v) => { const s = f(v.id); return (
+          <div key={v.id} className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div className="flex justify-between items-start"><div><div className="font-bold text-sm">{new Date(v.slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} {v.patient} <span className="text-slate-400 text-xs">{v.age}/{v.sex}</span></div>
+              <div className="text-xs text-slate-600">{v.address}</div></div><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${TONE[v.status] || ''}`}>{v.status}</span></div>
+            <div className="text-xs">Order {v.order_number}. Collect on delivery: <b>PKR {Number(v.total || 0).toLocaleString()}</b> (record the payment at the front desk).</div>
+            <div className="flex flex-wrap gap-2">
+              <a className={ghostCls} target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address)}`}><MapPin className="inline w-3.5 h-3.5 mr-1" />Open in Maps</a>
+              {v.status === 'ASSIGNED' && <button className={btnCls} onClick={() => act(v, 'start')}><Navigation className="inline w-3.5 h-3.5 mr-1" />Start trip</button>}
+              {v.status === 'EN_ROUTE' && <button className={btnCls} onClick={() => act(v, 'arrive')}>I have arrived</button>}
             </div>
-          ))}
-        </div>
-      )}
-
-      {activeTab === 'coldchain' && (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Cold-Chain Temperature Logger & Telemetry</h2>
-              <p className="text-xs text-slate-500">Bluetooth Thermocouple Probe: Box # CC-04 (Safe Range: 2.0°C to 8.0°C)</p>
-            </div>
-            <span className="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full">
-              Optimal Storage: 4.1 C
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="p-4 bg-slate-50 border rounded-lg">
-              <span className="text-slate-500">Min Observed Temp:</span>
-              <div className="text-xl font-bold text-teal-700 mt-1">3.4 C</div>
-            </div>
-            <div className="p-4 bg-slate-50 border rounded-lg">
-              <span className="text-slate-500">Max Observed Temp:</span>
-              <div className="text-xl font-bold text-teal-700 mt-1">4.8 C</div>
-            </div>
-            <div className="p-4 bg-slate-50 border rounded-lg">
-              <span className="text-slate-500">Excursion Alert:</span>
-              <div className="text-xl font-bold text-emerald-600 mt-1">None (Compliant)</div>
-            </div>
-          </div>
-        </div>
-      )}
+            {v.status === 'ARRIVED' && (
+              <div className="border-t pt-3 space-y-2">
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={s.identity} onChange={(e) => set(v.id, { identity: e.target.checked })} /> Patient stated full name and date of birth</label>
+                <div className="text-xs text-slate-500">Tubes to scan: {v.tubes.join(', ') || 'none'}</div>
+                <input aria-label="Scanned tube barcodes" placeholder="Scan or type every tube barcode" className={inputCls} value={s.scanned} onChange={(e) => set(v.id, { scanned: e.target.value })} />
+                <input aria-label="Bag temperature" type="number" step="0.1" placeholder="Transport bag temperature in Celsius (2 to 8)" className={inputCls} value={s.temperature} onChange={(e) => set(v.id, { temperature: e.target.value })} />
+                <div className="flex gap-2"><button className={btnCls} disabled={!s.identity || !s.scanned || s.temperature === ''} onClick={() => collect(v)}>Confirm collection</button></div>
+              </div>)}
+            {(v.status === 'EN_ROUTE' || v.status === 'ARRIVED') && (
+              <div className="flex gap-2 items-end"><input aria-label="Reason for failed visit" placeholder="Reason if the visit cannot be completed" className={inputCls} value={s.reason} onChange={(e) => set(v.id, { reason: e.target.value })} /><button className={ghostCls} disabled={s.reason.trim().length < 5} onClick={() => act(v, 'fail', { reason: s.reason })}>Cancel visit</button></div>)}
+          </div>); })}
+      </>)}
     </div>
   );
 }
