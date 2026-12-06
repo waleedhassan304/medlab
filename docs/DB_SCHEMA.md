@@ -21,7 +21,7 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 
 ### clinical
 - `Patient`: mr_number (unique), full_name, father_or_husband_name, gender, date_of_birth, age_years, cnic (indexed), phone_number (indexed), secondary_phone, email, address, city, known_allergies, clinical_history, registered_branch FK, user_account 1:1 User (portal login), created_at
-- `DiagnosticOrder`: order_number (unique), patient FK, branch FK, referring_doctor FK User, doctor_name_free_text, priority, status, clinical_notes, icd10_code, profiles M2M, analytes M2M, order_items_json, total_amount, discount_amount, net_payable, created_at
+- `DiagnosticOrder`: order_number (unique), patient FK, branch FK, referring_doctor FK User, doctor_name_free_text, priority, status, clinical_notes, icd10_code, profiles M2M, analytes M2M, order_items_json, narrative_report, total_amount, discount_amount, net_payable, created_at
 - `Specimen`: barcode (unique), order FK, tube_type, department FK, collector FK User, collected_at, received_at_bench, technician_receiver FK User, status, rejection_reason, rejection_code
 - `Result`: specimen FK, analyte FK, measured_value, numeric_value, unit, reference_range_display, is_critical_high, is_critical_low, is_abnormal, delta_flag, delta_previous_value, technician FK, verified_by FK, verified_at, created_at
 
@@ -61,7 +61,6 @@ Nothing here exists yet. Each item is created in the phase named, and only if th
 
 Table or field | Phase | Page | Why it is needed
 ---|---|---|---
-`DiagnosticOrder.narrative_report` (text, blank) | 23 | 51 | Narrative and histopathology text. One field, not a table.
 `HomeCollectionRequest`: patient FK, address, scheduled_slot, phlebotomist FK null, status, latitude, longitude, created_at | 24 | 45, 46, 53 | Home sampling booking and tracking.
 `CorporateClient`: name, client_type, credit_limit, contact_email, is_active. Plus nullable `Invoice.corporate_client` FK. | 25 | 55 | B2B billing. Reuses `Invoice`, no second invoice table.
 `User.preferences` (JSON, default dict) | 25 | 58 | Settings and language, no per-setting columns.
@@ -71,3 +70,4 @@ Out of scope for new tables: rejection and redraw (use `Specimen.status` and `re
 
 Built in Phase 20: `InventoryItem`, `DailyCashClose`, `PayoutBatch` (+ `DoctorCommissionEntry.payout_batch`). Not built: refunds, petty cash, opening float, stock lots with FEFO, reminders and write-offs, evidence documents.
 Built in Phase 21: `CriticalNotification`. Rejection and redraw use `Specimen` (status REJECTED, rejection_code) plus a new `Specimen` row in PENDING_DRAW on the same order.
+Built in Phase 23: `DiagnosticOrder.narrative_report`. A pathologist signature is recorded as `Result.verified_by` and `verified_at` plus an `order.sign` audit entry.
