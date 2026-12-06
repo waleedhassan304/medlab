@@ -42,7 +42,7 @@ Phase | Scope | Status
 21 | Technician pages 19-27 | Done (API smoke tested, 31 Django tests; no browser click-through)
 22 | Front Desk pages 28-37 (no payment gateway, no SMS) | Done (API smoke tested, 13 Django tests; no browser click-through)
 23 | Doctor and Pathologist (38-43, 49-52) | Done (API smoke tested, 20 new Django tests; no browser click-through)
-24 | Patient and Phlebotomist (44-48, 53-54) | Not started
+24 | Patient and Phlebotomist (44-48, 53-54) | Done (API smoke tested, 21 new Django tests; no browser click-through, no real device GPS test)
 25 | Corporate finance, auth/settings, offline, public verify (55, 57-60) | Not started
 26 | Seed refresh, full role regression, final handover | Not started
 
@@ -115,3 +115,15 @@ Tests: `apps/clinical/test_clinician.py`. Run `docker compose exec web python ma
 Open: out-of-scope list in the spec. The public verification code on the PDF QR is still the order number URL, real tamper-proof codes are phase 25. Email on signing uses the existing SMTP service (console or SMTP backend), not SMS.
 Risky: no browser click-through. The seed has 1 critical hold in the pathologist queue (order 99214), signing it needs a notification first.
 Reminder: after pulling migrations run `docker compose restart web` (the entrypoint applies them), otherwise endpoints return 500 for the missing column.
+
+### Phase 24 (Patient and Phlebotomist)
+Done: see `.kiro/specs/lab-screens-24-patient-phlebotomist/`. New table `HomeCollectionRequest`. Patient portal, booking with slots and fee rule, tracking by polling, report vault, share link, biomarker trends, rider app, desk dispatch.
+Tests: `apps/clinical/test_patient.py`. Run `docker compose exec web python manage.py test apps.clinical.test_patient`. After pulling run `docker compose restart web` to apply migrations.
+Open: out-of-scope list in the spec.
+Risks to review (found, not fixed):
+- Self registration has no phone or email verification, so anyone can create accounts (rate limit 10 per hour per IP only).
+- Order creation at the POS (`create_order_with_billing`) accrues a fixed 15 percent commission and ignores `DoctorCommissionRule`. `calculate_doctor_commission_task` may also accrue on verify. Check for double or wrong commission before using payouts for real money.
+- `ProfileViewSet` returns `max_discount_percentage` to doctors and patients (internal pricing policy).
+- The sign-in screen pre-fills the demo password and lists demo users. Remove before any real deployment.
+- Order numbers at the POS use `count()+10001`, which can collide under concurrent requests.
+- Rider position is trusted as sent (range checked only), the browser Geolocation API needs HTTPS on real devices.
