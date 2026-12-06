@@ -8,6 +8,7 @@ class RoleChoices(models.TextChoices):
     TECHNOLOGIST = 'TECHNOLOGIST', 'Medical Technologist / Senior'
     TECHNICIAN = 'TECHNICIAN', 'Laboratory Technician'
     RECEPTIONIST = 'RECEPTIONIST', 'Front Desk Receptionist'
+    FINANCE = 'FINANCE', 'Corporate Finance Officer'
     PHLEBOTOMIST = 'PHLEBOTOMIST', 'Phlebotomist / Collector'
     REFERRING_DOCTOR = 'REFERRING_DOCTOR', 'Referring Doctor'
     PATIENT = 'PATIENT', 'Patient'
