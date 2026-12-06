@@ -384,4 +384,50 @@ export const exportAuditLog = async (params) => {
 export const getHl7Messages = () => listOf('/hl7/messages/');
 export const sendHl7Test = (rawMessage) => call('post', '/hl7/ingest/', { raw_message: rawMessage });
 export const getConsolidatedPnl = (params) => call('get', '/reports/consolidated-pnl/', undefined, { params });
+// ----------------------------------------------------------------------
+// Lab Admin (Pages 8 to 18)
+// ----------------------------------------------------------------------
+const download = async (url, filename, params) => {
+  try {
+    const res = await apiClient.get(url, { params, responseType: 'blob' });
+    const href = URL.createObjectURL(res.data);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(href);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: describeError(err) };
+  }
+};
+export const getBranchDashboard = () => call('get', '/branch-dashboard/');
+export const getShiftWeek = (start) => call('get', '/shifts/week/', undefined, { params: { start } });
+export const createShift = (payload) => call('post', '/shifts/', payload);
+export const deleteShift = (id) => call('delete', `/shifts/${id}/`);
+export const publishShiftWeek = (start) => call('post', '/shifts/publish_week/', { start });
+export const getTechnicianActivity = (params) => call('get', '/reports/technician-activity/', undefined, { params });
+export const getReconciliation = (date) => call('get', '/finance/reconciliation/', undefined, { params: { date } });
+export const closeCashDay = (payload) => call('post', '/finance/reconciliation/', payload);
+export const getDuesLedger = () => call('get', '/finance/dues/');
+export const collectInvoicePayment = (invoiceId, payload) => call('post', `/invoices/${invoiceId}/collect/`, payload);
+export const getCommissionSummary = () => call('get', '/commissions/summary/');
+export const getUnsettledCommissions = async () => {
+  const r = await call('get', '/commissions/', undefined, { params: { page_size: 200 } });
+  return r.success ? extractResults(r.data).filter((c) => !c.is_settled) : [];
+};
+export const createPayoutBatch = (entryIds) => call('post', '/payout-batches/', { entry_ids: entryIds });
+export const getPayoutBatches = () => listOf('/payout-batches/');
+export const downloadPayoutBatch = (id, reference) => download(`/payout-batches/${id}/export/`, `${reference}.csv`);
+export const getTestAnalytics = (params) => call('get', '/reports/test-analytics/', undefined, { params });
+export const getPhcReadiness = () => call('get', '/reports/phc-readiness/');
+export const downloadPhcBundle = () => download('/reports/phc-readiness/export/', 'phc-audit-bundle.json');
+export const getInventory = () => listOf('/inventory/');
+export const createInventoryItem = (payload) => call('post', '/inventory/', payload);
+export const receiveStock = (id, quantity) => call('post', `/inventory/${id}/receive/`, { quantity });
+export const consumeStock = (id, quantity) => call('post', `/inventory/${id}/consume/`, { quantity });
+export const downloadPurchaseOrder = () => download('/inventory/purchase-order/', 'purchase-order.csv');
+export const getIncidents = () => listOf('/incidents/');
+export const createIncident = (payload) => call('post', '/incidents/', payload);
+export const resolveIncident = (id, payload) => call('post', `/incidents/${id}/resolve/`, payload);
 export default apiClient;
