@@ -18,3 +18,7 @@ Navigation redesign. Top-right account menu (AccountMenu.jsx): workstation switc
 ## Phase 33
 
 Finance operations done (see lab-screens-33-finance-ops). Remaining: inventory vendors, specimen chain of custody and aliquots, FHIR read endpoints, custom roles, signed webhooks, compliance extras (temperature sensors, training, credential uploads).
+
+## Phase 34
+
+Specimen custody, aliquots, storage and disposal done. Remaining: inventory vendors, FHIR read endpoints, custom roles, signed webhooks, compliance extras (temperature sensors, training, credential uploads).
