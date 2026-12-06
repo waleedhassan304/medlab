@@ -14,6 +14,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.shifts.assignment import name_of
 from apps.accounts.permissions import RoleAccess, BENCH, is_super
 from apps.clinical.models import DiagnosticOrder, OrderStatus, Result
 from apps.compliance.audit import log_action
@@ -189,7 +190,7 @@ class PathologistQueueView(APIView):
             cat = 'CRITICAL_HOLD' if unnotified else ('DELTA' if any(r.delta_flag for r in results) else 'ROUTINE')
             rows.append({'order_id': o.id, 'order_number': o.order_number, 'priority': o.priority, 'category': cat, 'patient': o.patient.full_name,
                          'mr_number': o.patient.mr_number, 'age': o.patient.age_years, 'sex': o.patient.gender, 'tests': [p.name for p in o.profiles.all()],
-                         'narrative': bool(o.narrative_report),
+                         'narrative': bool(o.narrative_report), 'assigned_pathologist': name_of(o.assigned_pathologist), 'mine': o.assigned_pathologist_id == request.user.id,
                          'critical_results': [{'id': r.id, 'analyte': r.analyte.name, 'value': r.measured_value, 'unit': r.unit, 'notified': r.critical_notifications.exists()} for r in crit],
                          'results': [{'id': r.id, 'analyte_id': r.analyte_id, 'analyte': r.analyte.name, 'value': r.measured_value, 'unit': r.unit, 'range': r.reference_range_display,
                                       'abnormal': r.is_abnormal, 'critical': r.is_critical_high or r.is_critical_low, 'delta': r.delta_flag, 'previous': r.delta_previous_value} for r in results],
