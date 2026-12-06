@@ -84,3 +84,17 @@ class InventoryItem(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.lot_number})"
+
+
+class CriticalNotification(models.Model):
+    """Legal record that a critical result was phoned or emailed and read back (pages 27 and 52)."""
+    result = models.ForeignKey('clinical.Result', on_delete=models.CASCADE, related_name='critical_notifications')
+    notified_user = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='critical_alerts_received')
+    recipient_name = models.CharField(max_length=200, blank=True)
+    notified_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, related_name='critical_alerts_sent')
+    method = models.CharField(max_length=20, choices=[('PHONE', 'Telephone'), ('EMAIL', 'Email'), ('IN_PERSON', 'In person')], default='PHONE')
+    read_back_confirmed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Critical result {self.result_id} notified via {self.method}"
