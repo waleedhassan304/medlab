@@ -175,3 +175,7 @@ All earlier tokens stop working after this phase (login now rotates tokens). Sig
 ## Step 13 (Phase 29)
 
 Adds derived analytes A-LDL, A-EGFR and A-ANC with reference intervals. Safe to run repeatedly.
+
+## Step 14 (Phase 31)
+
+Creates all-day (CUSTOM) rosters for today for the phlebotomist, technician and pathologist demo users so a new order always has people on shift. Rosters are dated today, so rerun seed_data on a new day. Step 8 now looks up the technician roster by shift type so both rosters can exist.
