@@ -571,4 +571,9 @@ export const importRemittance = async (client, file) => {
   try { const res = await apiClient.post('/b2b/payments/import/', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); return { success: true, data: res.data }; }
   catch (err) { return { success: false, data: err.response?.data?.failed ? err.response.data : null, error: describeError(err) }; }
 };
+export const getSpecimenCustody = (id) => call('get', `/specimens/${id}/custody/`);
+export const aliquotSpecimen = (id, count) => call('post', `/specimens/${id}/aliquot/`, { count });
+export const storeSpecimen = (id, location, retention_days) => call('post', `/specimens/${id}/store/`, { location, retention_days });
+export const disposeSpecimen = (id, reason) => call('post', `/specimens/${id}/dispose/`, { reason });
+export const getStorage = () => call('get', '/specimens/storage/');
 export default apiClient;
