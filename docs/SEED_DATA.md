@@ -171,3 +171,7 @@ Note: `apps/accounts/management/commands/seed_data.py` is an older duplicate com
 Client `Packages Limited` (15 percent contract discount, PKR 2,000,000 credit limit). Every released (DELIVERED) order without a code gets a verification code and result hash (idempotent). Look the codes up in the Django shell or the audit trail, then open `http://localhost:3000/v/<code>`.
 Sign-in demo helpers: set `VITE_DEMO_LOGIN=false` when building the frontend to hide prefilled credentials and quick role buttons.
 All earlier tokens stop working after this phase (login now rotates tokens). Sign in again.
+
+## Step 13 (Phase 29)
+
+Adds derived analytes A-LDL, A-EGFR and A-ANC with reference intervals. Safe to run repeatedly.
