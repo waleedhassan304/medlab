@@ -68,7 +68,7 @@ export default function DoctorPortal() {
   };
   const saveProfile = async (e) => {
     e.preventDefault();
-    const r = await updateMyProfile({ first_name: form.first_name, last_name: form.last_name, email: form.email, phone_number: form.phone_number });
+    const r = await updateMyProfile({ first_name: form.first_name, last_name: form.last_name, email: form.email, phone_number: form.phone_number, bank_account_title: form.bank_account_title, bank_iban: form.bank_iban });
     r.success ? (setMe(r.data), say(true, 'Profile saved.')) : say(false, r.error);
   };
   const uploadSig = async (e) => {
@@ -157,6 +157,8 @@ export default function DoctorPortal() {
             <Field label="Last name"><input className={inputCls} value={form.last_name || ''} onChange={(e) => setForm({ ...form, last_name: e.target.value })} /></Field>
             <Field label="Email"><input type="email" className={inputCls} value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
             <Field label="Phone"><input className={inputCls} value={form.phone_number || ''} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} /></Field>
+        <Field label="Bank account title (for commission payouts)"><input className={inputCls} value={form.bank_account_title || ''} onChange={(e) => setForm({ ...form, bank_account_title: e.target.value })} /></Field>
+        <Field label="IBAN"><input className={inputCls} maxLength={34} value={form.bank_iban || ''} onChange={(e) => setForm({ ...form, bank_iban: e.target.value })} /></Field>
             <button className={btnCls}><Save className="w-3.5 h-3.5" /> Save profile</button>
           </form>
           <div className="bg-white p-6 rounded-xl border shadow-sm space-y-3">
