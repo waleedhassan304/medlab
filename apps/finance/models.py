@@ -60,8 +60,39 @@ class DoctorCommissionEntry(models.Model):
     commission_earned = models.DecimalField(max_digits=12, decimal_places=2)
     is_settled = models.BooleanField(default=False)
     settlement_reference = models.CharField(max_length=100, blank=True, null=True)
+    payout_batch = models.ForeignKey('PayoutBatch', on_delete=models.SET_NULL, null=True, blank=True, related_name='entries')
     created_at = models.DateTimeField(auto_now_add=True)
     
     def __str__(self):
         return f"{self.doctor.username}: PKR {self.commission_earned} (Order #{self.order.order_number})"
 
+
+
+class PayoutBatch(models.Model):
+    """One bulk doctor settlement run (page 14)."""
+    reference = models.CharField(max_length=60, unique=True)
+    created_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='payout_batches')
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    entry_count = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.reference
+
+
+class DailyCashClose(models.Model):
+    """End-of-day cash reconciliation, one per branch per day (pages 11 and 37)."""
+    branch = models.ForeignKey('branches.Branch', on_delete=models.CASCADE, related_name='cash_closes')
+    business_date = models.DateField()
+    expected_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    counted_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    variance = models.DecimalField(max_digits=12, decimal_places=2)
+    notes = models.CharField(max_length=300, blank=True)
+    closed_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    closed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['branch', 'business_date'], name='one_cash_close_per_branch_day')]
+
+    def __str__(self):
+        return f"{self.branch.code} {self.business_date}"
