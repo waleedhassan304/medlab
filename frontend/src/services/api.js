@@ -1,4 +1,4 @@
-/**
+﻿/**
  * MedLab LIMS Enterprise API Service
  * Connects frontend workstations to live Django REST framework endpoints
  * with automatic fallback to local offline contingency buffer (Page 59).
@@ -15,6 +15,25 @@ const apiClient = axios.create({
   },
 });
 
+// Attach the DRF auth token to every request; drop the session on 401.
+apiClient.interceptors.request.use((config) => {
+  const stored = getStoredAuthUser();
+  if (stored && stored.token) {
+    config.headers.Authorization = `Token ${stored.token}`;
+  }
+  return config;
+});
+apiClient.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const url = err.config?.url || '';
+    if (err.response?.status === 401 && !url.includes('/auth/login') && getStoredAuthUser()) {
+      setStoredAuthUser(null);
+      window.location.reload();
+    }
+    return Promise.reject(err);
+  }
+);
 // Offline queue in localStorage (Page 59 specification)
 const OFFLINE_QUEUE_KEY = 'medlab_offline_queue';
 
@@ -309,4 +328,60 @@ export const logoutUser = async () => {
   return { success: true };
 };
 
+// ----------------------------------------------------------------------
+// Super Admin (Pages 2 to 7, 56). Each returns { success, data, error }.
+// ----------------------------------------------------------------------
+const describeError = (err) => {
+  const d = err.response?.data;
+  if (!d) return 'Unable to reach the server.';
+  if (typeof d === 'string') return d;
+  if (d.error) return d.error;
+  if (d.detail) return d.detail;
+  return Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ');
+};
+const call = async (method, url, data, config) => {
+  try {
+    const res = await apiClient.request({ method, url, data, ...config });
+    return { success: true, data: res.data };
+  } catch (err) {
+    return { success: false, error: describeError(err) };
+  }
+};
+const listOf = async (url, params) => {
+  const r = await call('get', url, undefined, { params });
+  return r.success ? extractResults(r.data) : [];
+};
+export const getUsers = (params) => listOf('/users/', params);
+export const createUser = (payload) => call('post', '/users/', payload);
+export const updateUser = (id, payload) => call('patch', `/users/${id}/`, payload);
+export const deactivateUser = (id) => call('post', `/users/${id}/deactivate/`);
+export const setUserPassword = (id, password) => call('post', `/users/${id}/set_password/`, { password });
+export const createProfile = (payload) => call('post', '/profiles/', payload);
+export const updateProfile = (id, payload) => call('patch', `/profiles/${id}/`, payload);
+export const getDepartments = () => listOf('/departments/');
+export const getAnalytes = () => listOf('/analytes/');
+export const createAnalyte = (payload) => call('post', '/analytes/', payload);
+export const getCommissionRules = () => listOf('/commission-rules/');
+export const createCommissionRule = (payload) => call('post', '/commission-rules/', payload);
+export const updateCommissionRule = (id, payload) => call('patch', `/commission-rules/${id}/`, payload);
+export const createBranch = (payload) => call('post', '/branches/', payload);
+export const updateBranch = (id, payload) => call('patch', `/branches/${id}/`, payload);
+export const getAuditLog = (params) => listOf('/audit-log/', params);
+export const exportAuditLog = async (params) => {
+  try {
+    const res = await apiClient.get('/audit-log/export/', { params, responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'audit-log.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: describeError(err) };
+  }
+};
+export const getHl7Messages = () => listOf('/hl7/messages/');
+export const sendHl7Test = (rawMessage) => call('post', '/hl7/ingest/', { raw_message: rawMessage });
+export const getConsolidatedPnl = (params) => call('get', '/reports/consolidated-pnl/', undefined, { params });
 export default apiClient;
