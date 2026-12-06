@@ -117,7 +117,8 @@ await scenario('front desk registers a patient and issues an order', async () =>
 
 await scenario('user changes display preferences', async () => {
   const { page } = await session('technician');
-  await page.getByRole('button', { name: /Account & Security/ }).first().click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: /Account & Security/ }).click();
   await page.getByLabel('Text size').selectOption('large');
   await page.getByRole('button', { name: /Save preferences/ }).click();
   await notice(page, /Preferences saved/);
