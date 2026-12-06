@@ -448,4 +448,14 @@ export const recordQcRun = (payload) => call('post', '/qc-runs/record/', payload
 export const saveQcCorrectiveAction = (id, text) => call('post', `/qc-runs/${id}/corrective_action/`, { corrective_action: text });
 export const getCriticalResults = () => call('get', '/results/critical/');
 export const notifyCriticalResult = (id, payload) => call('post', `/results/${id}/notify_critical/`, payload);
+// ----------------------------------------------------------------------
+// Front desk (Pages 28 to 37). Payments are recorded by the cashier, no gateway.
+// ----------------------------------------------------------------------
+export const getDeskDashboard = () => call('get', '/frontdesk/dashboard/');
+export const getCollectionQueue = () => call('get', '/frontdesk/queue/');
+export const collectSpecimenAtDesk = (id, payload) => call('post', `/specimens/${id}/confirm_collection/`, payload);
+export const getReceipt = (invoiceId) => call('get', `/frontdesk/receipt/${invoiceId}/`);
+export const getReadyReports = (q) => call('get', '/frontdesk/reports/', undefined, { params: { q } });
+export const logReportPickup = (orderId, payload) => call('post', `/frontdesk/reports/${orderId}/pickup/`, payload);
+export const collectPatientDues = (patientId, payments) => call('post', '/frontdesk/collect-dues/', { patient_id: patientId, payments });
 export default apiClient;
