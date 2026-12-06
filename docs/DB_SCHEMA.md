@@ -83,3 +83,7 @@ Columns: id, patient (FK Patient), kind (ID_CARD, INSURANCE, OTHER), file (priva
 - compliance_sopdocument (unique branch, title, version) and compliance_sopacknowledgement (unique sop, user).
 - compliance_staffcredential: user, title, number, expiry_date.
 - compliance_adverseincident.assigned_to (nullable FK User) for RCA tasks.
+
+## Phase 31 additions (shift-based assignment, migration clinical 0007)
+
+clinical_diagnosticorder gains three nullable FKs to User: assigned_phlebotomist, assigned_technician, assigned_pathologist. Set at order creation from the published rosters that cover the current time (and were not clocked out). Every 5 minutes the Celery task apps.shifts.tasks.reassign_shift_work moves open work off anyone with less than 30 minutes of shift left to the least loaded person on shift with more time. Each move is an AuditLog row (order.reassigned).
