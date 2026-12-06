@@ -20,7 +20,7 @@ from apps.branches.models import Branch
 from apps.catalog.models import Profile
 from apps.clinical.models import DiagnosticOrder, Result, Specimen, SpecimenStatus, OrderStatus
 from apps.compliance.audit import log_action
-from apps.compliance.models import AdverseIncident, InventoryItem, QualityControlRun
+from apps.compliance.models import AdverseIncident, Equipment, InventoryItem, QualityControlRun, SopDocument, StaffCredential
 from apps.finance.models import DailyCashClose, DoctorCommissionEntry, Invoice, Payment, PayoutBatch
 from apps.shifts.models import ShiftAttendance, ShiftRoster
 from core.serializers import DailyCashCloseSerializer, InventoryItemSerializer, PayoutBatchSerializer
@@ -358,6 +358,18 @@ class PhcReadinessView(LabAdminView):
         exp_stock = InventoryItem.objects.filter(branch=b, expiry_date__lt=today, quantity__gt=0).count()
         checks.append({'standard': 'No expired reagents in use', 'status': 'Compliant' if not exp_stock else 'Non-compliant',
                        'detail': f'{exp_stock} expired lots with stock'})
+        for eq in Equipment.objects.filter(branch=b, is_active=True):
+            c = eq.calibrations.order_by('-performed_at', '-id').first()
+            ok = c and c.passed and c.next_due >= today
+            checks.append({'standard': f'Calibration: {eq.name}', 'status': 'Compliant' if ok else 'Non-compliant',
+                           'detail': f'Next due {c.next_due}' if ok else ('Calibration failed' if c and not c.passed else 'Never calibrated or overdue')})
+        people = User.objects.filter(assigned_branch=b, is_active=True).exclude(role__in=['PATIENT', 'REFERRING_DOCTOR'])
+        sops = list(SopDocument.objects.filter(branch=b))
+        if sops:
+            pending = sum(1 for s in sops for u in people if not s.acknowledgements.filter(user=u).exists())
+            checks.append({'standard': 'SOP read receipts', 'status': 'Compliant' if not pending else 'At risk', 'detail': f'{pending} acknowledgements pending'})
+        lapsed = StaffCredential.objects.filter(user__in=people, expiry_date__lt=today).count()
+        checks.append({'standard': 'Staff credentials in date', 'status': 'Compliant' if not lapsed else 'Non-compliant', 'detail': f'{lapsed} expired credentials'})
         return checks
 
     def get(self, request):
