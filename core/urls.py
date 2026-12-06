@@ -10,6 +10,10 @@ from core.views import (
     AuthLoginView, AuthLogoutView, AuthMeView, ReferenceIntervalViewSet,
     DoctorCommissionRuleViewSet, AuditLogViewSet, ConsolidatedPnLView, HL7MessagesView
 )
+from core.views_labadmin import (
+    BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
+    TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
+)
 
 router = DefaultRouter()
 router.register(r'users', UserViewSet)
@@ -30,6 +34,8 @@ router.register(r'incidents', AdverseIncidentViewSet)
 router.register(r'reference-intervals', ReferenceIntervalViewSet)
 router.register(r'commission-rules', DoctorCommissionRuleViewSet)
 router.register(r'audit-log', AuditLogViewSet)
+router.register(r'payout-batches', PayoutBatchViewSet)
+router.register(r'inventory', InventoryViewSet)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -37,6 +43,13 @@ urlpatterns = [
     path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/branch-dashboard/', BranchDashboardView.as_view()),
+    path('api/reports/technician-activity/', TechnicianActivityView.as_view()),
+    path('api/finance/reconciliation/', ReconciliationView.as_view()),
+    path('api/finance/dues/', DuesLedgerView.as_view()),
+    path('api/reports/test-analytics/', TestAnalyticsView.as_view()),
+    path('api/reports/phc-readiness/', PhcReadinessView.as_view()),
+    path('api/reports/phc-readiness/export/', PhcExportView.as_view()),
     path('api/hl7/messages/', HL7MessagesView.as_view(), name='hl7-messages'),
     path('api/reports/consolidated-pnl/', ConsolidatedPnLView.as_view(), name='consolidated-pnl'),
     path('api/hl7/ingest/', HL7IngestionView.as_view(), name='hl7-ingest'),
