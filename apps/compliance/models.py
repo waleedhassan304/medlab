@@ -1,4 +1,4 @@
-from django.db import models
+﻿from django.db import models
 
 class QualityControlRun(models.Model):
     analyte = models.ForeignKey('catalog.Analyte', on_delete=models.CASCADE, related_name='qc_runs')
@@ -32,6 +32,7 @@ class AdverseIncident(models.Model):
     root_cause_analysis = models.TextField(blank=True, null=True)
     capa_plan = models.TextField(blank=True, null=True)
     reported_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    assigned_to = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_incidents')
     is_resolved = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     
@@ -98,3 +99,57 @@ class CriticalNotification(models.Model):
 
     def __str__(self):
         return f"Critical result {self.result_id} notified via {self.method}"
+
+
+class Equipment(models.Model):
+    """Analyser or instrument at a branch. Result entry for its department is blocked when no unit is calibrated."""
+    branch = models.ForeignKey('branches.Branch', on_delete=models.CASCADE, related_name='equipment')
+    department = models.ForeignKey('catalog.Department', on_delete=models.PROTECT, related_name='equipment')
+    name = models.CharField(max_length=150)
+    serial_number = models.CharField(max_length=80)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['branch', 'serial_number'], name='unique_equipment_serial_per_branch')]
+
+    def __str__(self):
+        return f"{self.name} ({self.serial_number})"
+
+
+class CalibrationLog(models.Model):
+    equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name='calibrations')
+    performed_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    performed_at = models.DateTimeField()
+    passed = models.BooleanField(default=True)
+    next_due = models.DateField()
+    notes = models.CharField(max_length=300, blank=True, default='')
+
+
+class SopDocument(models.Model):
+    branch = models.ForeignKey('branches.Branch', on_delete=models.CASCADE, related_name='sops')
+    title = models.CharField(max_length=200)
+    version = models.CharField(max_length=20, default='1.0')
+    body = models.TextField()
+    created_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['branch', 'title', 'version'], name='unique_sop_version_per_branch')]
+
+
+class SopAcknowledgement(models.Model):
+    sop = models.ForeignKey(SopDocument, on_delete=models.CASCADE, related_name='acknowledgements')
+    user = models.ForeignKey('accounts.User', on_delete=models.CASCADE)
+    acknowledged_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['sop', 'user'], name='one_ack_per_user_per_sop')]
+
+
+class StaffCredential(models.Model):
+    user = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='credentials')
+    title = models.CharField(max_length=150)
+    number = models.CharField(max_length=80, blank=True, default='')
+    expiry_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
