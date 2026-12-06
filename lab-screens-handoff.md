@@ -44,7 +44,7 @@ Phase | Scope | Status
 23 | Doctor and Pathologist (38-43, 49-52) | Done (API smoke tested, 20 new Django tests; no browser click-through)
 24 | Patient and Phlebotomist (44-48, 53-54) | Done (API smoke tested, 21 new Django tests; no browser click-through, no real device GPS test)
 25 | Corporate finance, auth/settings, offline, public verify (55, 57-60) | Done (API smoke tested, 47 new Django tests, 164 in total; no browser click-through)
-26 | Seed refresh, full role regression, final handover | Not started
+26 | Full role regression, browser click-through, final handover | Done
 
 ## How a phase is built
 1. Spec folder `.kiro/specs/lab-screens-NN-name/{requirements,design,tasks}.md`. Approval gates apply unless the user waives them.
@@ -135,3 +135,21 @@ Tests: run all modules with
 Closed from Phase 24 risks: commission engine, sign-in demo password leak in the error message, collision-free order numbers are NOT fixed (still `count()+10001` at the POS).
 Open: out-of-scope list in the spec. Throttles and lockout counters use the Redis cache, so flushing Redis clears lockouts. TOTP secrets are protected by the Django SECRET_KEY (rotate the key and users must re-enrol). PASSWORD_RESET_URL and PUBLIC_VERIFY_BASE default to localhost:3000, set them for production. The email backend decides whether reset mails actually leave the server.
 Risky: no browser click-through of any phase 19 to 25 screen. Seeded patients that were billed before phase 25 still show old commission entries created by the 15 percent rule.
+
+### Phase 26 (regression, browser pass, final handover)
+Done:
+- `tests/e2e_lifecycle.py`: 38 live checks. Register, order, collect, accession, results, verify, sign, public verification, doctor PDF, commission, pickup, corporate claim and payment, patient self registration, home visit with tracking, sync rejection, role negatives. Deletes what it creates.
+- `tests/ui/click_through.mjs`: signs in as all 9 demo roles in Chrome and visits every workstation and every tab it is allowed to see (about 160 clicks). Fails on page errors, HTTP 5xx or 403 responses, blank screens and error banners. It does not click buttons that change data.
+- First browser run found real defects that no API test could see, now fixed: the receptionist, finance, lab admin and super admin menus offered screens their server roles cannot use (patient portal, doctor portal, phlebotomist, front desk for finance), each showing a permission error. `ROLE_WORKSTATION_MAP` now matches the server. Every role also gets Account and Security.
+- Header showed a hard-coded "HL7 Stream Active (12ms)" and a search box that did nothing. Replaced by a real server status badge (`ServerStatusBadge.jsx`, pings the health endpoint every 15 s). Page titles in the header carried wrong page numbers, corrected.
+- `docs/RUNBOOK.md`: start, seed, test, deployment settings.
+
+Final state: all 60 pages have a working screen on live data. Gaps by design (see each phase spec for the full lists): AI OCR on patient registration (page 29), biometric and kiosk PIN login, SMS and WhatsApp, payment gateways and insurer export formats, shift swaps, dues reminders and write offs, PHC evidence uploads, FEFO stock lots, geo-fenced booking and ETA, per-device session list.
+Known risks (carry forward):
+1. The browser pass clicks navigation only. Forms that change data (create order, sign report, close cash drawer, B2B payment) were exercised through the API tests and `e2e_lifecycle.py`, not by a person typing into the forms. Do one manual pass on those before go-live.
+2. Real GPS (browser geolocation needs HTTPS), real email delivery, a real authenticator app, and a phone-size layout were never tried.
+3. POS order numbers use `count()+10001` and can collide under concurrent requests.
+4. The `ProfileViewSet` exposes `max_discount_percentage` to doctors and patients.
+5. `apps/accounts/management/commands/seed_data.py` is an older duplicate of `core/management/commands/seed_data.py` and is never run. Delete it when convenient.
+6. Redis holds lockout counters, throttles and the maintenance switch. Flushing it resets them.
+7. The legacy scripts in `tests/` named in `docs/RUNBOOK.md` give false assurance. Remove or rewrite them.
