@@ -476,4 +476,21 @@ export const getPathologistQueue = () => call('get', '/pathologist/queue/');
 export const signOrder = (orderId, password, pendingReason = '') => call('post', `/orders/${orderId}/sign_report/`, { password, release_with_pending_reason: pendingReason });
 export const saveNarrative = (orderId, text) => call('post', `/orders/${orderId}/narrative/`, { text });
 export const getCriticalLog = () => call('get', '/critical-notifications/');
+// ----------------------------------------------------------------------
+// Patient portal (Pages 44 to 48) and home collection (Pages 34, 53, 54)
+// ----------------------------------------------------------------------
+export const registerPatient = (payload) => call('post', '/patient/register/', payload);
+export const getPatientDashboard = () => call('get', '/patient/dashboard/');
+export const getBookingSlots = (date) => call('get', '/patient/slots/', undefined, { params: { date } });
+export const getBookings = () => listOf('/patient/bookings/');
+export const createBooking = (payload) => call('post', '/patient/bookings/', payload);
+export const cancelBooking = (id) => call('post', `/patient/bookings/${id}/cancel/`);
+export const trackBooking = (id) => call('get', `/patient/bookings/${id}/track/`);
+export const getPatientReports = () => call('get', '/patient/reports/');
+export const createShareLink = (orderId) => call('post', `/patient/reports/${orderId}/share/`);
+export const getBiomarkers = () => call('get', '/patient/biomarkers/');
+export const getHomeVisits = () => call('get', '/home-visits/');
+export const assignHomeVisit = (id, phlebotomist) => call('post', `/home-visits/${id}/assign/`, { phlebotomist });
+export const getPhlebotomistToday = () => call('get', '/phlebotomist/today/');
+export const visitAction = (id, act, payload = {}) => call('post', `/phlebotomist/visits/${id}/${act}/`, payload);
 export default apiClient;
