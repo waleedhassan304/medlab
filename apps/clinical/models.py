@@ -108,3 +108,23 @@ class Result(models.Model):
     
     def __str__(self):
         return f"{self.analyte.name}: {self.measured_value} {self.unit or ''}"
+
+
+class HomeCollectionRequest(models.Model):
+    """Home sampling visit booked by a patient (pages 45, 46, 53, 54)."""
+    STATUS_CHOICES = [('REQUESTED', 'Requested'), ('ASSIGNED', 'Assigned'), ('EN_ROUTE', 'En route'), ('ARRIVED', 'Arrived'),
+                      ('COLLECTED', 'Collected'), ('CANCELLED', 'Cancelled')]
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='home_collections')
+    branch = models.ForeignKey('branches.Branch', on_delete=models.CASCADE, related_name='home_collections')
+    order = models.OneToOneField(DiagnosticOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='home_collection')
+    address = models.TextField()
+    scheduled_slot = models.DateTimeField(db_index=True)
+    phlebotomist = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='home_visits')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='REQUESTED')
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    location_updated_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Home visit {self.pk} {self.scheduled_slot:%Y-%m-%d %H:%M} {self.status}"
