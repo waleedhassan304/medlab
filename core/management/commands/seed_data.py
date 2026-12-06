@@ -427,6 +427,29 @@ class Command(BaseCommand):
             }
         )
 
+        self.stdout.write("==> Step 10: Seeding Lab Admin inventory and an open-dues invoice (phase 20)...")
+        from apps.compliance.models import InventoryItem
+        today = timezone.localdate()
+        for name, sku, lot, unit, qty, reorder, expiry_days, cold in [
+            ("CBC Diluent 20L", "RGT-CBC-DIL", "L2601", "carton", 12, 4, 240, False),
+            ("Sysmex Lyse Reagent", "RGT-CBC-LYS", "L2602", "bottle", 3, 5, 25, True),
+            ("EDTA Tubes 4mL", "TUB-EDTA", "L2603", "box", 40, 10, 400, False),
+            ("Troponin I Reagent Pack", "RGT-TROP", "L2604", "pack", 2, 4, 120, True),
+            ("Glucose Reagent", "RGT-GLU", "L2605", "bottle", 18, 6, 200, False),
+        ]:
+            InventoryItem.objects.get_or_create(
+                branch=b_main, sku=sku, lot_number=lot,
+                defaults=dict(name=name, unit=unit, quantity=qty, reorder_level=reorder,
+                              expiry_date=today + datetime.timedelta(days=expiry_days), requires_cold_chain=cold))
+        dues_patient = Patient.objects.filter(registered_branch=b_main).order_by('id').first()
+        if dues_patient:
+            dues_order, _ = DiagnosticOrder.objects.get_or_create(
+                order_number="ORD-SEED-DUES",
+                defaults=dict(patient=dues_patient, branch=b_main, total_amount=Decimal("2500.00"), net_payable=Decimal("2500.00")))
+            Invoice.objects.get_or_create(
+                invoice_number="INV-SEED-DUES",
+                defaults=dict(order=dues_order, patient=dues_patient, branch=b_main, gross_amount=Decimal("2500.00"),
+                              net_amount=Decimal("2500.00"), paid_amount=Decimal("1000.00"), dues_amount=Decimal("1500.00")))
         self.stdout.write(self.style.SUCCESS(
             "\n=====================================================================================\n"
             "==> SUCCESS: Lahore Main Hub Fully Seeded!\n"
