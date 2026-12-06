@@ -65,16 +65,16 @@ Page | Role | Status | Evidence | Phase
 25 Rejection and redraw | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
 26 Shift handover | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
 27 Preliminary and critical notify | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
-28 Front desk dashboard | Receptionist | Built | `getDashboardStats` | 22
+28 Front desk dashboard | Receptionist | Built (phase 22, API-tested, no gateway or SMS by instruction) | see Phase 22 log | done
 29 Registration and OCR | Receptionist | Built | `createPatient` (OCR not checked) | 22
 30 Returning patient | Receptionist | Built | `getPatients` | 22
 31 Test ordering | Receptionist | Built | `createOrderWithBilling` | 22
 32 POS checkout | Receptionist | Built | split payments in order call | 22
-33 Receipt and token | Receptionist | Gap | print path not checked | 22
-34 Collection coordination | Receptionist | Gap | local state | 22
-35 Report pickup | Receptionist | Gap | local state | 22
-36 Dues collection | Receptionist | Gap | no payment-on-existing-invoice call in `api.js` | 22
-37 Cash close | Receptionist | Missing | no close record | 22 (`DailyCashClose`)
+33 Receipt and token | Receptionist | Built (phase 22, API-tested, no gateway or SMS by instruction) | see Phase 22 log | done
+34 Collection coordination | Receptionist | Built (phase 22, API-tested, no gateway or SMS by instruction) | see Phase 22 log | done
+35 Report pickup | Receptionist | Built (phase 22, API-tested, no gateway or SMS by instruction) | see Phase 22 log | done
+36 Dues collection | Receptionist | Built (phase 22, API-tested, no gateway or SMS by instruction) | see Phase 22 log | done
+37 Cash close | Receptionist | Built (phase 22, API-tested, no gateway or SMS by instruction) | see Phase 22 log | done
 38 Doctor overview | Doctor | Built | `getOrders` | 23
 39 CPOE | Doctor | Built | `createOrderWithBilling` | 23
 40 Result roster | Doctor | Gap | View PDF and ZIP dead | 23
@@ -99,7 +99,7 @@ Page | Role | Status | Evidence | Phase
 59 Offline and maintenance | Universal | Gap | 3 dead buttons, sync API exists | 25
 60 Public QR verify | Public | Missing | no verify endpoint found in `core/urls.py` | 25 (`report_hash`)
 
-Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
+Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 22: pages 28 and 33 to 37 built under the no gateway and no SMS rule. After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
 
 ## Planned schema (confirmed against audit)
 All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
