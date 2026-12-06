@@ -166,3 +166,8 @@ Note: `apps/accounts/management/commands/seed_data.py` is an older duplicate com
 
 ## Step 11 (Phase 24): patient portal login
 `patient` / `MedLab2026!` (role PATIENT), linked to MR-004525 Farooq Azam, who has one released troponin report. Idempotent: created only while that patient has no portal account. Booking a home visit as this user needs a phlebotomist assigned at the branch (`phlebotomist` seed user).
+
+## Step 12 (Phase 25)
+Client `Packages Limited` (15 percent contract discount, PKR 2,000,000 credit limit). Every released (DELIVERED) order without a code gets a verification code and result hash (idempotent). Look the codes up in the Django shell or the audit trail, then open `http://localhost:3000/v/<code>`.
+Sign-in demo helpers: set `VITE_DEMO_LOGIN=false` when building the frontend to hide prefilled credentials and quick role buttons.
+All earlier tokens stop working after this phase (login now rotates tokens). Sign in again.
