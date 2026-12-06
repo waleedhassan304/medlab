@@ -30,6 +30,7 @@ from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
 from apps.clinical import result_rules
 from apps.clinical.numbering import create_numbered_order
+from apps.shifts.assignment import assign_order
 from apps.compliance.equipment import calibration_lock
 from apps.clinical.derived import DERIVED, apply_derived, maybe_auto_verify
 from django.core.mail import send_mail
@@ -697,6 +698,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             if card_paid > 0:
                 Payment.objects.create(invoice=inv, amount=card_paid, payment_method=PaymentMethod.CARD)
 
+            assigned = assign_order(order)
             # Commission accrues when the report is released and the invoice is paid (apps/finance/commission.py)
             token_number = f"P-{(order_count % 100) + 1:03d}"
 
@@ -709,6 +711,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                 "barcodes": created_barcodes,
                 "invoice_number": inv.invoice_number,
                 "token_number": token_number,
+                "assigned": {k.replace('assigned_', ''): (u.get_full_name() or u.username) if u else None for k, u in assigned.items()},
                 "gross_amount": float(final_total_amount),
                 "discount_amount": float(total_discount),
                 "net_payable": float(final_net_payable),
