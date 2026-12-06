@@ -123,6 +123,29 @@ class ReconciliationView(APIView):
     read_roles = MONEY_ROLES + ['RECEPTIONIST']
     write_roles = MONEY_ROLES + ['RECEPTIONIST']
 
+    NOTES = (10, 20, 50, 100, 500, 1000, 5000)
+
+    @classmethod
+    def _count(cls, denominations):
+        """Page 37: counts per note value plus a 'coins' lump. The total is always computed here."""
+        if not isinstance(denominations, dict):
+            raise ValidationError({'denominations': 'An object of note value to count is required.'})
+        total = ZERO
+        for key, n in denominations.items():
+            try:
+                n = Decimal(str(n))
+            except Exception:
+                raise ValidationError({'denominations': f'Invalid count for {key}.'})
+            if n < 0:
+                raise ValidationError({'denominations': 'Counts cannot be negative.'})
+            if key == 'coins':
+                total += n
+            elif str(key).isdigit() and int(key) in cls.NOTES and n == n.to_integral_value():
+                total += int(key) * n
+            else:
+                raise ValidationError({'denominations': f'{key} is not a valid PKR note value.'})
+        return total
+
     @staticmethod
     def _expected(branch, day):
         return Payment.objects.filter(invoice__branch=branch, payment_method='CASH', created_at__date=day) \
@@ -146,10 +169,22 @@ class ReconciliationView(APIView):
         day = parse_date(request.data.get('date'), timezone.localdate())
         if day > timezone.localdate():
             raise ValidationError({'error': 'Cannot close a future day.'})
-        try:
-            counted = Decimal(str(request.data.get('counted_amount')))
-        except Exception:
-            raise ValidationError({'counted_amount': 'A number is required.'})
+        notes = str(request.data.get('notes', ''))
+        denominations = request.data.get('denominations')
+        if denominations is not None:
+            counted = self._count(denominations)
+            bag = str(request.data.get('bag_number', '')).strip()
+            prefix = f'BAG-{b.code}-'
+            if not (bag.startswith(prefix) and bag[len(prefix):].isdigit()):
+                raise ValidationError({'bag_number': f'Format is {prefix}<number>.'})
+            if DailyCashClose.objects.filter(notes__contains=f'[bag {bag}]').exists():
+                raise ValidationError({'bag_number': 'This seal bag number was already used.'})
+            notes = f'{notes[:250]} [bag {bag}]'
+        else:
+            try:
+                counted = Decimal(str(request.data.get('counted_amount')))
+            except Exception:
+                raise ValidationError({'counted_amount': 'A number is required.'})
         if counted < 0:
             raise ValidationError({'counted_amount': 'Cannot be negative.'})
         if DailyCashClose.objects.filter(branch=b, business_date=day).exists():
@@ -158,7 +193,7 @@ class ReconciliationView(APIView):
         variance = counted - expected
         close = DailyCashClose.objects.create(
             branch=b, business_date=day, expected_amount=expected, counted_amount=counted, variance=variance,
-            notes=str(request.data.get('notes', ''))[:300], closed_by=request.user)
+            notes=notes[:300], closed_by=request.user)
         incident = None
         if abs(variance) > CASH_VARIANCE_INCIDENT:
             incident = AdverseIncident.objects.create(
