@@ -467,6 +467,19 @@ class Command(BaseCommand):
         for released in DiagnosticOrder.objects.filter(status=OrderStatus.DELIVERED, security_code__isnull=True):
             seal_order(released)
 
+        self.stdout.write("==> Step 13: Derived analytes (LDL, eGFR, ANC) with reference intervals (phase 29)...")
+        for code, name, unit, src, lo, hi, crit_lo, crit_hi in [
+            ("A-LDL", "LDL Cholesterol (calculated)", "mg/dL", "A-CHOL", 0, 100, None, 190),
+            ("A-EGFR", "eGFR (CKD-EPI 2021, calculated)", "mL/min/1.73m2", "A-CREAT", 90, 130, 15, None),
+            ("A-ANC", "Absolute Neutrophil Count (calculated)", "/uL", "A-WBC", 1500, 8000, 500, None),
+        ]:
+            base = Analyte.objects.filter(code=src).first()
+            if not base:
+                continue
+            an, _ = Analyte.objects.get_or_create(code=code, defaults=dict(name=name, unit=unit, department=base.department, profile=base.profile, decimal_precision=1))
+            if not ReferenceInterval.objects.filter(analyte=an).exists():
+                ReferenceInterval.objects.create(analyte=an, gender="ALL", age_min_years=0, age_max_years=120, normal_low=lo, normal_high=hi, critical_low=crit_lo, critical_high=crit_hi)
+
         self.stdout.write(self.style.SUCCESS(
             "\n=====================================================================================\n"
             "==> SUCCESS: Lahore Main Hub Fully Seeded!\n"
