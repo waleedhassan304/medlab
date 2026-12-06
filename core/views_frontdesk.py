@@ -14,6 +14,7 @@ from apps.accounts.permissions import RoleAccess
 from apps.clinical.models import DiagnosticOrder, OrderStatus, Specimen, SpecimenStatus
 from apps.compliance.audit import log_action
 from apps.compliance.models import AuditLog
+from apps.finance.commission import accrue_commission
 from apps.finance.models import Invoice, Payment, PaymentMethod
 from core.views_labadmin import resolve_branch
 
@@ -49,7 +50,7 @@ class DeskDashboardView(DeskView):
             'orders_today': DiagnosticOrder.objects.filter(branch=b, created_at__date=today).count(),
             'patients_registered_today': b.patients.filter(created_at__date=today).count(),
             'collected_today': sum(by_method.values()), 'by_method': by_method,
-            'open_dues': float(Invoice.objects.filter(branch=b).aggregate(s=models.Sum('dues_amount'))['s'] or ZERO),
+            'open_dues': float(Invoice.objects.filter(branch=b, corporate_client__isnull=True).aggregate(s=models.Sum('dues_amount'))['s'] or ZERO),
             'waiting_for_draw': Specimen.objects.filter(order__branch=b, status=SpecimenStatus.PENDING_DRAW).count(),
             'reports_ready_for_pickup': sum(1 for o in ready.values_list('id', flat=True) if str(o) not in picked),
         })
@@ -113,7 +114,7 @@ class ReportsReadyView(DeskView):
         picked = set(AuditLog.objects.filter(action='report.pickup').values_list('entity_id', flat=True))
         rows = []
         for o in qs[:100]:
-            dues = o.invoice.dues_amount if hasattr(o, 'invoice') else ZERO
+            dues = o.invoice.dues_amount if hasattr(o, 'invoice') and not o.invoice.corporate_client_id else ZERO
             rows.append({'order_id': o.id, 'order_number': o.order_number, 'patient': o.patient.full_name, 'mr_number': o.patient.mr_number,
                          'doctor': o.referring_doctor.get_full_name() if o.referring_doctor else o.doctor_name_free_text,
                          'tests': [p.name for p in o.profiles.all()], 'ordered_at': o.created_at, 'dues': float(dues),
@@ -131,7 +132,7 @@ class ReportPickupView(DeskView):
             return Response({'error': 'Order not found in your branch.'}, status=status.HTTP_404_NOT_FOUND)
         if o.status != OrderStatus.DELIVERED:
             return Response({'error': 'Report is not released yet.'}, status=status.HTTP_409_CONFLICT)
-        if hasattr(o, 'invoice') and o.invoice.dues_amount > 0:
+        if hasattr(o, 'invoice') and not o.invoice.corporate_client_id and o.invoice.dues_amount > 0:
             return Response({'error': f'Report held for payment. Outstanding PKR {o.invoice.dues_amount}.', 'code': 'HELD_FOR_PAYMENT'}, status=status.HTTP_409_CONFLICT)
         d = request.data
         recipient_type = d.get('recipient_type')
@@ -170,7 +171,7 @@ class CollectDuesView(DeskView):
             if method in NON_CASH_NEEDS_REFERENCE and not ref:
                 raise ValidationError({'payments': f'{method} needs a transaction reference from the terminal or wallet.'})
             lines.append([method, amt, ref])
-        invoices = list(Invoice.objects.select_for_update().filter(branch=b, patient_id=request.data.get('patient_id'), dues_amount__gt=0).order_by('created_at'))
+        invoices = list(Invoice.objects.select_for_update().filter(branch=b, patient_id=request.data.get('patient_id'), dues_amount__gt=0, corporate_client__isnull=True).order_by('created_at'))
         total_due = sum(i.dues_amount for i in invoices)
         total_paid = sum(l[1] for l in lines)
         if not invoices:
@@ -192,5 +193,7 @@ class CollectDuesView(DeskView):
                 applied.append({'invoice': inv.invoice_number, 'method': method, 'amount': float(take)})
             inv.is_fully_paid = inv.dues_amount <= 0
             inv.save(update_fields=['paid_amount', 'dues_amount', 'is_fully_paid'])
+            if inv.is_fully_paid:
+                accrue_commission(inv.order)
         log_action(request, 'dues.collect', 'Patient', {'patient_id': request.data.get('patient_id'), 'total': str(total_paid), 'invoices': len({a['invoice'] for a in applied})})
         return Response({'status': 'SUCCESS', 'applied': applied, 'remaining_dues': float(total_due - total_paid)})
