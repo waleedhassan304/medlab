@@ -153,16 +153,6 @@ export const verifyOrder = async (orderId) => {
   }
 };
 
-export const signReport = async (orderId, pin = '1234') => {
-  try {
-    const res = await apiClient.post(`/orders/${orderId}/sign_report/`, { pin });
-    return res.data;
-  } catch (err) {
-    enqueueOfflineAction({ type: 'SIGN_REPORT', orderId, pin });
-    return { status: 'QUEUED_OFFLINE', message: 'Cryptographic signature buffered locally.' };
-  }
-};
-
 export const createOrderWithBilling = async (payload) => {
   try {
     const res = await apiClient.post('/orders/create_order_with_billing/', payload);
@@ -458,4 +448,32 @@ export const getReceipt = (invoiceId) => call('get', `/frontdesk/receipt/${invoi
 export const getReadyReports = (q) => call('get', '/frontdesk/reports/', undefined, { params: { q } });
 export const logReportPickup = (orderId, payload) => call('post', `/frontdesk/reports/${orderId}/pickup/`, payload);
 export const collectPatientDues = (patientId, payments) => call('post', '/frontdesk/collect-dues/', { patient_id: patientId, payments });
+// ----------------------------------------------------------------------
+// Doctor (Pages 38 to 43) and Pathologist (Pages 49 to 52)
+// ----------------------------------------------------------------------
+const openPdf = async (url) => {
+  try {
+    const res = await apiClient.get(url, { responseType: 'blob' });
+    window.open(URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' })), '_blank');
+    return { success: true };
+  } catch (err) {
+    let msg = describeError(err);
+    if (err.response?.data instanceof Blob) { try { msg = JSON.parse(await err.response.data.text()).error || msg; } catch (e) { /* keep msg */ } }
+    return { success: false, error: msg };
+  }
+};
+export const getDoctorDashboard = () => call('get', '/doctor/dashboard/');
+export const getDoctorRoster = (q) => call('get', '/doctor/roster/', undefined, { params: { q } });
+export const getDoctorAnalytics = () => call('get', '/doctor/analytics/');
+export const viewReportPdf = (orderId) => openPdf(`/orders/${orderId}/report_pdf/`);
+export const downloadReportsZip = (ids) => download('/doctor/reports.zip', 'reports.zip', { ids: ids.join(',') });
+export const downloadCommissionStatement = (month) => download('/doctor/commission-statement/', `commission-${month}.pdf`, { month });
+export const getAnalyteTrend = (patient, analyte) => call('get', '/results/trend/', undefined, { params: { patient, analyte } });
+export const getMyProfile = () => call('get', '/profile/');
+export const updateMyProfile = (payload) => call('patch', '/profile/', payload);
+export const uploadMySignature = (file) => { const fd = new FormData(); fd.append('digital_signature', file); return call('post', '/profile/', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); };
+export const getPathologistQueue = () => call('get', '/pathologist/queue/');
+export const signOrder = (orderId, password, pendingReason = '') => call('post', `/orders/${orderId}/sign_report/`, { password, release_with_pending_reason: pendingReason });
+export const saveNarrative = (orderId, text) => call('post', `/orders/${orderId}/narrative/`, { text });
+export const getCriticalLog = () => call('get', '/critical-notifications/');
 export default apiClient;
