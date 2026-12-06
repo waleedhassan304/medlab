@@ -133,6 +133,9 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'Asia/Karachi'
 CELERY_RESULT_EXTENDED = True
+CELERY_BEAT_SCHEDULE = {
+    'reassign-shift-work': {'task': 'apps.shifts.tasks.reassign_shift_work', 'schedule': 300.0},
+}
 
 # SMTP Email Configuration (Direct Mail Delivery Replacing WhatsApp/SMS)
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
