@@ -1,3 +1,4 @@
+﻿import FrontDeskDesk from './FrontDeskDesk';
 import React, { useState, useEffect } from 'react';
 import { 
   Users, CreditCard, DollarSign, Search, Plus, Printer, CheckCircle2, 
@@ -502,7 +503,7 @@ export default function FrontDeskWorkstation() {
             }`}
           >
             <Clock className="w-4 h-4 text-sky-600" />
-            <span>Token Queue</span>
+            <span>Desk Operations</span>
           </button>
         </div>
       </div>
@@ -1386,47 +1387,7 @@ export default function FrontDeskWorkstation() {
       )}
 
       {/* TAB 3: DAILY TOKEN QUEUE */}
-      {activeTab === 'queue' && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Today's Phlebotomy Token Queue</h2>
-              <p className="text-xs text-slate-500">Live tokens dispatched to waiting lounge display</p>
-            </div>
-            <span className="text-xs bg-purple-100 text-purple-800 px-3 py-1 rounded-full font-bold">
-              Active Shift: Morning
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { token: 'P-040', patient: 'Hamza Rasheed', status: 'Completed', tests: 'CBC', time: '08:15 AM' },
-              { token: 'P-041', patient: 'Fatima Nawaz', status: 'Completed', tests: 'Lipids, HbA1c', time: '08:30 AM' },
-              { token: 'P-042', patient: 'Muhammad Ali', status: 'In Blood Draw', tests: 'CBC, Glucose, RFT', time: '09:00 AM' },
-              { token: 'P-043', patient: selectedPatient ? selectedPatient.full_name : 'Walk-in', status: 'Waiting in Lounge', tests: 'Prescribed Intake', time: 'Just now' },
-            ].map((q, i) => (
-              <div key={i} className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between">
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="font-mono font-black text-purple-700 text-lg">{q.token}</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      q.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' :
-                      q.status === 'In Blood Draw' ? 'bg-amber-100 text-amber-800 animate-pulse' :
-                      'bg-sky-100 text-sky-800'
-                    }`}>
-                      {q.status}
-                    </span>
-                  </div>
-                  <div className="font-bold text-slate-900 text-xs">{q.patient}</div>
-                  <div className="text-[11px] text-slate-500">{q.tests}</div>
-                </div>
-                <div className="text-[10px] text-slate-400 mt-2 text-right">{q.time}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+      {activeTab === 'queue' && <FrontDeskDesk />}
       {/* TAB 4: PATIENT RECORDS & DIAGNOSTIC HISTORY */}
       {activeTab === 'history' && (
         <div className="space-y-6 animate-fade-in">
