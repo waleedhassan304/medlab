@@ -23,13 +23,26 @@ class Patient(models.Model):
         return f"{self.mr_number} - {self.full_name}"
 
     def save(self, *args, **kwargs):
-        if not self.mr_number:
-            count = Patient.objects.count() + 1
-            self.mr_number = f"MR-{count:06d}"
         if not self.registered_branch_id:
             from apps.branches.models import Branch
             self.registered_branch = Branch.objects.first()
+        if self.mr_number:
+            return super().save(*args, **kwargs)
+        # MR number follows the primary key. A count based number collided as soon as a patient was deleted.
+        import uuid
+        from django.db import IntegrityError, transaction
+        self.mr_number = f"TMP-{uuid.uuid4().hex}"
         super().save(*args, **kwargs)
+        n = self.pk
+        for _ in range(50):
+            try:
+                with transaction.atomic():
+                    self.mr_number = f"MR-{n:06d}"
+                    super().save(update_fields=['mr_number'])
+                return
+            except IntegrityError:  # number already used by an older record
+                n += 1
+        raise RuntimeError('Could not allocate an MR number.')
 
 class OrderPriority(models.TextChoices):
     ROUTINE = 'ROUTINE', 'Routine'
