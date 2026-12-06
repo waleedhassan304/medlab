@@ -450,6 +450,15 @@ class Command(BaseCommand):
                 invoice_number="INV-SEED-DUES",
                 defaults=dict(order=dues_order, patient=dues_patient, branch=b_main, gross_amount=Decimal("2500.00"),
                               net_amount=Decimal("2500.00"), paid_amount=Decimal("1000.00"), dues_amount=Decimal("1500.00")))
+        self.stdout.write("==> Step 11: Seeding a patient portal login (phase 24)...")
+        portal_patient = Patient.objects.filter(mr_number="MR-004525").first() or Patient.objects.filter(registered_branch=b_main).order_by('id').first()
+        if portal_patient and not portal_patient.user_account_id:
+            pu = make_user("patient", "patient@medlab.pk", portal_patient.full_name.split(' ')[0], ' '.join(portal_patient.full_name.split(' ')[1:]), "PATIENT", "PAT-0001")
+            pu.is_staff = False
+            pu.save(update_fields=['is_staff'])
+            portal_patient.user_account = pu
+            portal_patient.save(update_fields=['user_account'])
+
         self.stdout.write(self.style.SUCCESS(
             "\n=====================================================================================\n"
             "==> SUCCESS: Lahore Main Hub Fully Seeded!\n"
