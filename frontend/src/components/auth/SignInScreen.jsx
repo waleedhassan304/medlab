@@ -3,7 +3,7 @@ import {
   Lock, User, KeyRound, ShieldCheck, AlertCircle, ArrowRight, 
   Building2, CheckCircle2, Stethoscope, Activity, Users, DollarSign, MapPin
 } from 'lucide-react';
-import { loginUser } from '../../services/api';
+import { loginUser, verifyMfa, requestPasswordReset } from '../../services/api';
 import PatientRegisterForm from './PatientRegisterForm';
 
 const QUICK_ROLES = [
@@ -18,9 +18,16 @@ const QUICK_ROLES = [
   { username: 'patient', label: 'Patient', role: 'PATIENT', icon: User, color: 'text-teal-300' },
 ];
 
+// Demo helpers (prefilled credentials, quick role buttons). Build with VITE_DEMO_LOGIN=false for real use.
+const DEMO = import.meta.env.VITE_DEMO_LOGIN !== 'false';
+
 export default function SignInScreen({ onLoginSuccess }) {
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('MedLab2026!');
+  const [username, setUsername] = useState(DEMO ? 'admin' : '');
+  const [password, setPassword] = useState(DEMO ? 'MedLab2026!' : '');
+  const [challenge, setChallenge] = useState(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotMsg, setForgotMsg] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showRegister, setShowRegister] = useState(false);
@@ -31,9 +38,11 @@ export default function SignInScreen({ onLoginSuccess }) {
     setLoading(true);
 
     try {
-      const result = await loginUser(username, password);
+      const result = challenge ? await verifyMfa(challenge, mfaCode) : await loginUser(username, password);
       if (result.success) {
         onLoginSuccess(result.user);
+      } else if (result.mfaRequired) {
+        setChallenge(result.challengeId);
       } else {
         setError(result.error || 'Authentication failed. Please verify credentials.');
       }
@@ -81,7 +90,18 @@ export default function SignInScreen({ onLoginSuccess }) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {challenge && (
+            <form onSubmit={handleSubmit} className="space-y-3" aria-label="Verification code">
+              <label className="block text-xs font-semibold text-slate-300">
+                6-digit code from your authenticator app
+                <input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
+                  className="mt-1 w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2.5 text-center tracking-widest text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </label>
+              <button disabled={loading || mfaCode.length !== 6} className="w-full py-2.5 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-50 text-white text-xs font-bold">Verify and sign in</button>
+              <button type="button" onClick={() => { setChallenge(null); setMfaCode(''); setError(null); }} className="w-full text-xs text-slate-400 underline">Back</button>
+            </form>
+          )}
+          <form onSubmit={handleSubmit} className={`space-y-4 ${challenge ? 'hidden' : ''}`}>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                 Username or Staff Email
@@ -104,7 +124,7 @@ export default function SignInScreen({ onLoginSuccess }) {
                 <label className="text-xs font-semibold text-slate-300">
                   Password
                 </label>
-                <span className="text-[11px] text-slate-400">Default: <code className="text-teal-400">MedLab2026!</code></span>
+                {DEMO && <span className="text-[11px] text-slate-400">Demo password: <code className="text-teal-400">MedLab2026!</code></span>}
               </div>
               <div className="relative">
                 <KeyRound className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
@@ -135,12 +155,21 @@ export default function SignInScreen({ onLoginSuccess }) {
             </button>
           </form>
 
+          <div className="text-center space-y-2">
+            <button type="button" onClick={() => setShowForgot(!showForgot)} className="text-xs text-slate-300 underline">Forgot your password?</button>
+            {showForgot && (
+              <form onSubmit={async (e) => { e.preventDefault(); const r = await requestPasswordReset(username); setForgotMsg(r.success ? r.data.message : r.error); }} className="space-y-2">
+                <p className="text-[11px] text-slate-400">Enter your username or email above. A reset link is emailed if the account exists.</p>
+                <button disabled={!username} className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-semibold disabled:opacity-50">Email me a reset link</button>
+                {forgotMsg && <div role="status" className="text-[11px] text-teal-300">{forgotMsg}</div>}
+              </form>)}
+          </div>
           <div className="pt-2 text-center">
             <button type="button" onClick={() => setShowRegister(!showRegister)} className="text-xs text-teal-300 underline">New patient? Create an account</button>
             {showRegister && <PatientRegisterForm onDone={(u) => { setUsername(u); setPassword(''); setShowRegister(false); setError(null); }} />}
           </div>
           {/* Quick Demo Role Selector */}
-          <div className="pt-4 border-t border-slate-700/60">
+          <div className={DEMO ? 'pt-4 border-t border-slate-700/60' : 'hidden'}>
             <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-2.5 text-center">
               Quick Role Sign-In (Click to select)
             </div>
