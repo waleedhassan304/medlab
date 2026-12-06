@@ -7,7 +7,7 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 
 ### accounts
 `User` (extends `AbstractUser`)
-- role (`RoleChoices`, default TECHNICIAN), employee_id (unique, null), cnic, council_registration_number, phone_number
+- role (`RoleChoices`: SUPER_ADMIN, LAB_ADMIN, FINANCE, PATHOLOGIST, TECHNOLOGIST, TECHNICIAN, RECEPTIONIST, PHLEBOTOMIST, REFERRING_DOCTOR, PATIENT; default TECHNICIAN), employee_id (unique, null), cnic, council_registration_number, phone_number
 - assigned_branch FK `branches.Branch` (SET_NULL), is_mfa_enforced, digital_signature (image)
 
 ### branches
@@ -37,7 +37,11 @@ Section 1 is the current schema (read from the models on `main`, commit 71f6590)
 
 ### compliance
 - `QualityControlRun`: analyte FK, control_lot_number, control_level, target_mean, standard_deviation, measured_value, z_score, westgard_rule_evaluation, is_in_control, technician FK, corrective_action, created_at
+- `AuditLog` (insert only, `save()` on existing row and `delete()` raise): actor FK User (SET_NULL), actor_role, action (indexed), entity_type, entity_id, detail JSON (ids and field names only), branch FK, created_at (indexed)
 - `AdverseIncident`: incident_number (unique), branch FK, severity, title, description, immediate_action_taken, root_cause_analysis, capa_plan, reported_by FK, is_resolved, created_at
+
+### Library tables
+`authtoken_token` (DRF): one API token per user, created at login, deleted at logout, password reset and deactivation.
 
 ### Relationships
 ```
@@ -53,7 +57,6 @@ Nothing here exists yet. Each item is created in the phase named, and only if th
 
 Table or field | Phase | Page | Why it is needed
 ---|---|---|---
-`AuditLog`: actor FK, branch FK null, action, entity_type, entity_id, detail JSON, created_at. Insert only, no update or delete. | 19 | 6 | No immutable history exists.
 `InventoryItem`: branch FK, name, sku, unit, quantity, reorder_level, expiry_date, requires_cold_chain | 20 | 17 | No stock data.
 `DailyCashClose`: branch FK, cashier FK, date, expected_amount, counted_amount, variance, closed_at. Unique on (branch, cashier, date). | 20 | 11, 37 | Reconciliation must be stored once closed.
 `PayoutBatch`: reference (unique), created_by FK, total_amount, status, created_at. Plus nullable `DoctorCommissionEntry.payout_batch` FK. | 20 | 14 | Bulk settlement needs a batch record. `settlement_reference` stays for single settles.
