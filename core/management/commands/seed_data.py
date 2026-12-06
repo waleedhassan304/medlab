@@ -104,7 +104,7 @@ class Command(BaseCommand):
         technician = make_user("technician", "technician@medlab.pk", "Zubair", "Hassan", "TECHNICIAN", "EMP-2015", "PMF 99214-T")
         receptionist = make_user("receptionist", "receptionist@medlab.pk", "Hina", "Shah", "RECEPTIONIST", "EMP-3044")
         phlebotomist = make_user("phlebotomist", "phlebotomist@medlab.pk", "Kamran", "Baig", "PHLEBOTOMIST", "EMP-4012")
-        finance_officer = make_user("finance", "finance@medlab.pk", "Tariq", "Mahmood", "LAB_ADMIN", "FIN-001")
+        finance_officer = make_user("finance", "finance@medlab.pk", "Tariq", "Mahmood", "FINANCE", "FIN-001")
 
         # 6 Referring Physicians (Doctors)
         self.stdout.write("==> Step 4: Provisioning 6 Referring Physicians with Commission Rules...")
