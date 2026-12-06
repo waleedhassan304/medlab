@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 import React, { useState, useEffect, useCallback } from 'react';
 import { User, FileText, CalendarPlus, LineChart, MapPin, CheckCircle2, AlertTriangle, Link2 } from 'lucide-react';
 import {
@@ -77,10 +78,11 @@ export default function PatientPortal() {
   const cancel = async (id) => { const r = await cancelBooking(id); r.success ? (say(true, 'Visit cancelled.'), loadBookings()) : say(false, r.error); };
 
   const tabs = [['home', User, 'Home'], ['reports', FileText, 'My Reports'], ['trends', LineChart, 'Health Trends'], ['billing', FileText, 'Billing and Documents'], ['book', CalendarPlus, 'Book Home Sampling']];
+  const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+      <div className={hosted ? 'hidden' : "flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold"}>
         {tabs.map(([id, Icon, label]) => (<button key={id} onClick={() => setTab(id)} className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><Icon className="w-4 h-4" /> {label}</button>))}
       </div>
       {notice && (<div role="status" className={`p-3 border rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}>{notice.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}<span>{notice.text}</span></div>)}
