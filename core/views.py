@@ -30,6 +30,8 @@ from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
 from apps.clinical import result_rules
 from apps.clinical.numbering import create_numbered_order
+from apps.clinical.derived import apply_derived, maybe_auto_verify
+from django.core.mail import send_mail
 from apps.compliance import westgard
 from apps.finance.commission import accrue_commission
 from apps.clinical.verification import seal_order
@@ -307,6 +309,24 @@ class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     doctor_field = 'orders__referring_doctor'
     patient_field = 'user_account'
 
+    def create(self, request, *args, **kwargs):
+        """One longitudinal record per person: look up by CNIC, or by name and phone, in every branch before creating."""
+        if not request.data.get('confirm_duplicate'):
+            cnic = str(request.data.get('cnic', '')).strip()
+            name = str(request.data.get('full_name', '')).strip()
+            phone = str(request.data.get('phone_number', '')).strip()
+            q = models.Q()
+            if cnic:
+                q |= models.Q(cnic=cnic)
+            if name and phone:
+                q |= models.Q(full_name__iexact=name, phone_number=phone)
+            if q:
+                found = list(Patient.objects.filter(q)[:5])
+                if found:
+                    return Response({"error": "A patient with the same CNIC, or the same name and phone, already exists.", "code": "DUPLICATE",
+                                     "matches": [{"id": p.id, "mr_number": p.mr_number, "full_name": p.full_name} for p in found]}, status=status.HTTP_409_CONFLICT)
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         branch = self.request.user.assigned_branch or Branch.objects.first()
         kwargs = {}
@@ -320,12 +340,13 @@ class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         if not q:
             patients = self.get_queryset().order_by('-created_at')[:50]
         else:
-            patients = self.get_queryset().filter(
+            exact = Patient.objects.filter(models.Q(mr_number__iexact=q) | models.Q(cnic=q))  # returning patients from any branch
+            patients = (self.get_queryset().filter(
                 models.Q(full_name__icontains=q) |
                 models.Q(phone_number__icontains=q) |
                 models.Q(mr_number__icontains=q) |
                 models.Q(cnic__icontains=q)
-            ).order_by('-created_at')[:50]
+            ) | exact).distinct().order_by('-created_at')[:50]
         serializer = self.get_serializer(patients, many=True)
         return Response(serializer.data)
 
@@ -760,6 +781,11 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                 redraw = Specimen.objects.create(barcode=f"{sp.barcode.split('-R')[0]}-R{n}", order=sp.order, tube_type=sp.tube_type,
                                                  department=sp.department, status=SpecimenStatus.PENDING_DRAW)
             log_action(request, 'specimen.reject', sp, {'code': code, 'redraw': redraw.barcode if redraw else None})
+            doctor = sp.order.referring_doctor
+            if doctor and doctor.email:
+                send_mail(f'Specimen recollection needed for order {sp.order.order_number}',
+                          f'The specimen {sp.barcode} for order {sp.order.order_number} was rejected ({code.replace("_", " ").title()}). A new collection has been requested.',
+                          None, [doctor.email], fail_silently=True)
         return Response({"status": "SUCCESS", "rejected": sp.barcode, "redraw_barcode": redraw.barcode if redraw else None})
 
     @action(detail=True, methods=['post'])
@@ -805,6 +831,10 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         if not text:
             return Response({"error": "value is required."}, status=status.HTTP_400_BAD_REQUEST)
         num = result_rules.parse_number(text)
+        previous = (res.measured_value or '').strip()
+        reason = str(request.data.get('reason', '')).strip()
+        if previous and previous != text and len(reason) < 5:
+            return Response({"error": "Changing a saved result needs a reason (5+ characters).", "code": "REASON_REQUIRED", "previous": previous}, status=status.HTTP_400_BAD_REQUEST)
         fields = {'measured_value': text[:100], 'technician': request.user, 'unit': res.unit or res.analyte.unit}
         delta = None
         if num is not None:
@@ -818,8 +848,12 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         for k, v in fields.items():
             setattr(res, k, v)
         res.save()
-        log_action(request, 'result.enter', res, {'critical': res.is_critical_high or res.is_critical_low, 'delta_failed': res.delta_flag})
-        return Response({**ResultSerializer(res).data, "delta": delta})
+        order = res.specimen.order
+        derived = apply_derived(order)
+        auto = maybe_auto_verify(order)
+        log_action(request, 'result.enter', res, {'critical': res.is_critical_high or res.is_critical_low, 'delta_failed': res.delta_flag,
+                                                  'previous': previous if previous != text else '', 'reason': reason[:200], 'derived': [d.id for d in derived], 'auto_verified': auto})
+        return Response({**ResultSerializer(res).data, "delta": delta, "derived": ResultSerializer(derived, many=True).data, "auto_verified": auto})
 
     @action(detail=False, methods=['get'])
     def trend(self, request):
@@ -1014,6 +1048,21 @@ class QualityControlRunViewSet(viewsets.ModelViewSet):
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
     action_roles = {'record': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH], 'corrective_action': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]}
+
+    @action(detail=False, methods=['get'])
+    def series(self, request):
+        """Page 24: points for the Levey-Jennings chart of one analyte and level."""
+        aid = request.query_params.get('analyte')
+        if not aid:
+            return Response({"error": "analyte is required."}, status=status.HTTP_400_BAD_REQUEST)
+        qs = QualityControlRun.objects.filter(analyte_id=aid)
+        if request.query_params.get('level'):
+            qs = qs.filter(control_level=request.query_params['level'])
+        runs = list(qs.order_by('-created_at', '-id')[:60])[::-1]
+        mean = float(runs[-1].target_mean) if runs else None
+        sd = float(runs[-1].standard_deviation) if runs else None
+        return Response({"mean": mean, "sd": sd, "levels": sorted(set(QualityControlRun.objects.filter(analyte_id=aid).values_list('control_level', flat=True))),
+                         "points": [{"id": r.id, "time": r.created_at, "value": float(r.measured_value), "z": float(r.z_score), "in_control": r.is_in_control, "rule": r.westgard_rule_evaluation} for r in runs]})
 
     @action(detail=False, methods=['post'])
     def record(self, request):
