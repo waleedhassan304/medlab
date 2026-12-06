@@ -557,4 +557,18 @@ export const createSop = (p) => call('post', '/sops/', p);
 export const acknowledgeSop = (id) => call('post', `/sops/${id}/acknowledge/`);
 export const getCredentials = () => listOf('/credentials/');
 export const createCredential = (p) => call('post', '/credentials/', p);
+export const getExpenses = () => listOf('/expenses/');
+export const createExpense = (p) => call('post', '/expenses/', p);
+export const getExpenseSummary = () => call('get', '/expenses/summary/');
+export const findInvoice = async (number) => { const r = await call('get', '/invoices/', undefined, { params: { invoice_number: number } }); const rows = r.success ? extractResults(r.data) : []; return rows[0] || null; };
+export const refundInvoice = (id, p) => call('post', `/invoices/${id}/refund/`, p);
+export const getAgents = () => listOf('/agents/');
+export const saveAgent = (p) => call('post', '/agents/', p);
+export const getAgentEntries = (id) => call('get', `/agents/${id}/entries/`);
+export const settleAgent = (id, reference) => call('post', `/agents/${id}/settle/`, { reference });
+export const importRemittance = async (client, file) => {
+  const fd = new FormData(); fd.append('client', client); fd.append('file', file);
+  try { const res = await apiClient.post('/b2b/payments/import/', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); return { success: true, data: res.data }; }
+  catch (err) { return { success: false, data: err.response?.data?.failed ? err.response.data : null, error: describeError(err) }; }
+};
 export default apiClient;
