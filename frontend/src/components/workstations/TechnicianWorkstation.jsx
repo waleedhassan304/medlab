@@ -6,6 +6,7 @@ import {
   getCriticalResults, notifyCriticalResult, getAnalytes
 } from '../../services/api';
 
+import { SopPanel } from './ComplianceHub';
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-emerald-500';
 const btnCls = 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
 const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
@@ -162,6 +163,7 @@ export default function TechnicianWorkstation() {
         </div>
       )}
 
+      {tab === 'dashboard' && <SopPanel say={say} />}
       {tab === 'shift' && shift && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
           {!shift.roster ? <div className="text-sm text-slate-600">{shift.message}</div> : (<>
