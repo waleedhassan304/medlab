@@ -29,6 +29,7 @@ from core.views_auth import (
 from core.views_system import SyncBatchView, MaintenanceView, SopPdfView
 from core.views_public import VerifyView, CertificateView, FraudReportView
 from core.views_b2b import ClientViewSet, ClaimsView, ClaimActionView, OverviewView, InvoiceGenerateView, ClaimExportView, PaymentView
+from core.views_patientdocs import PatientInvoicesView, DocumentsView, DocumentFileView
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
     TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
@@ -80,6 +81,9 @@ urlpatterns = [
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
     path('api/patient/register/', PatientRegisterView.as_view()),
+    path('api/patient/invoices/', PatientInvoicesView.as_view()),
+    path('api/patient-documents/', DocumentsView.as_view()),
+    path('api/patient-documents/<int:pk>/file/', DocumentFileView.as_view()),
     path('api/patient/dashboard/', PatientDashboardView.as_view()),
     path('api/patient/slots/', SlotsView.as_view()),
     path('api/patient/bookings/', BookingsView.as_view()),
