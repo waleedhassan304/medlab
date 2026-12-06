@@ -56,6 +56,8 @@ class DiagnosticOrder(models.Model):
     icd10_code = models.CharField(max_length=50, blank=True, null=True)
     profiles = models.ManyToManyField('catalog.Profile', blank=True)
     analytes = models.ManyToManyField('catalog.Analyte', blank=True)
+    security_code = models.CharField(max_length=14, unique=True, null=True, blank=True, help_text='Public verification code MED-XXXX-XXXX, set when the report is signed')
+    report_hash = models.CharField(max_length=64, blank=True, default='', help_text='SHA-256 of the signed result snapshot')
     narrative_report = models.TextField(blank=True, default='', help_text='Pathologist narrative or morphology comment printed on the report')
     order_items_json = models.JSONField(default=list, blank=True, help_text="Line-item test profiles with individual fees, discount percentages, and net prices")
     total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
