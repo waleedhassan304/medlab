@@ -4,7 +4,7 @@ Evidence: `docs/audit-buttons.md` (static scan of 13 `.jsx` files), `docs/audit-
 Status: Built = UI wired to API. Gap = UI exists, some buttons dead or local-only. Missing = no backend for it.
 
 ## Cross-cutting findings
-1. **No server-side role gating.** All 9 roles got 200 on all 15 endpoints and could create a patient (`audit-role-matrix.md`). Only the React role map restricts access. Fix in Phase 19: DRF permission class per ViewSet, queryset scoped by `assigned_branch`.
+1. **(Fixed in Phase 19)** **No server-side role gating.** All 9 roles got 200 on all 15 endpoints and could create a patient (`audit-role-matrix.md`). Only the React role map restricts access. Fix in Phase 19: DRF permission class per ViewSet, queryset scoped by `assigned_branch`.
 2. **21 buttons have no handler** (list below). **1 more** (`Digitally Sign & Release STAT Alert`, Pathologist) only changes local state.
 3. `GET /api/auth/me/` returns 400 for a plain GET with session cookie. Check in Phase 19.
 4. No endpoint for: audit log, inventory, B2B invoices, user settings, public verify, notifications, reconciliation, payout batches.
@@ -38,13 +38,13 @@ SystemContingencyConsole | 148 | Download SOP PDF | 59 | 25
 ## Page matrix
 Page | Role | Status | Evidence | Phase
 ---|---|---|---|---
-1 Global dashboard | Super Admin | Built | `getDashboardStats` | 19 (scope by role)
-2 Test catalog | Super Admin | Gap | discount policy wired, create button dead | 19
-3 RBAC and users | Super Admin | Gap | `users` endpoint exists, no UI calls | 19
-4 Commission rules | Super Admin | Gap | model `DoctorCommissionRule` exists, no endpoint, button dead | 19
-5 HL7 and API hub | Super Admin | Gap | `/api/hl7/ingest/` exists, no UI status or log | 19
-6 Audit log | Super Admin | Missing | no model, no endpoint, export dead | 19 (`AuditLog`)
-7 Branch hub | Super Admin | Gap | `getBranches` read only | 19
+1 Global dashboard | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
+2 Test catalog | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
+3 RBAC and users | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
+4 Commission rules | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
+5 HL7 and API hub | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
+6 Audit log | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
+7 Branch hub | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
 8 Branch dashboard | Lab Admin | Built | `getDashboardStats` | 20
 9 Shift builder | Lab Admin | Gap | `getShiftRosters` read, publish dead | 20
 10 Technician activity | Lab Admin | Gap | `ShiftAttendance` has no endpoint | 20
@@ -93,13 +93,13 @@ Page | Role | Status | Evidence | Phase
 53 Phlebotomist dashboard | Phlebotomist | Gap | GPS button dead | 24
 54 Bedside scan | Phlebotomist | Built | `confirmSpecimenCollection` | 24
 55 B2B billing | Finance | Missing | no client model, 2 dead buttons | 25 (`CorporateClient`)
-56 Consolidated P and L | Super Admin | Gap | derive from invoices, no endpoint | 19
+56 Consolidated P and L | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
 57 Auth, MFA, biometric | Universal | Gap | `loginUser` only, MFA local | 25
 58 Settings | Universal | Missing | no save | 25 (`User.preferences`)
 59 Offline and maintenance | Universal | Gap | 3 dead buttons, sync API exists | 25
 60 Public QR verify | Public | Missing | no verify endpoint found in `core/urls.py` | 25 (`report_hash`)
 
-Totals: Built 16, Gap 33, Missing 11 (static judgement, not click-tested).
+Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built (not browser-verified). (static judgement, not click-tested).
 
 ## Planned schema (confirmed against audit)
 All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
