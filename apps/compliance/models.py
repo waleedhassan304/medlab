@@ -38,3 +38,29 @@ class AdverseIncident(models.Model):
     def __str__(self):
         return f"{self.incident_number}: {self.title} ({self.severity})"
 
+
+
+class AuditLog(models.Model):
+    """Insert-only record of security and business actions (spec page 6)."""
+    actor = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_entries')
+    actor_role = models.CharField(max_length=30, blank=True)
+    action = models.CharField(max_length=60, db_index=True)
+    entity_type = models.CharField(max_length=60, blank=True)
+    entity_id = models.CharField(max_length=60, blank=True)
+    detail = models.JSONField(default=dict, blank=True)
+    branch = models.ForeignKey('branches.Branch', on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.action} {self.entity_type}:{self.entity_id}"
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise PermissionError("AuditLog entries are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("AuditLog entries cannot be deleted.")
