@@ -31,6 +31,8 @@ def login(user, password=PW):
 
 
 def results_of(r):
+    if r.status_code != 200:
+        return []
     j = r.json()
     return j['results'] if isinstance(j, dict) and 'results' in j else j
 
