@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Clock, Activity, DollarSign, Users, BarChart3, ShieldCheck, Package, AlertTriangle, CheckCircle2,
@@ -160,11 +161,12 @@ export default function LabAdminDashboard() {
     ['analytics', BarChart3, 'Page 15: Analytics'], ['phc_msds', ShieldCheck, 'Page 16: PHC'], ['inventory', Package, 'Page 17: Inventory'],
     ['incidents', AlertTriangle, 'Page 18: Incidents'], ['discount_policy', Percent, 'Discount Policy']
   ];
+  const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
   const openInc = incidents.filter((i) => !i.is_resolved).length;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold">
+      <div className={hosted ? 'hidden' : "flex flex-wrap border-b border-slate-200 bg-white px-6 pt-3 rounded-t-xl gap-x-5 text-xs font-semibold"}>
         {tabs.map(([id, Icon, label]) => (
           <button key={id} onClick={() => setTab(id)} className={`pb-3 flex items-center gap-2 border-b-2 ${tab === id ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
             <Icon className="w-4 h-4" /> {label}
