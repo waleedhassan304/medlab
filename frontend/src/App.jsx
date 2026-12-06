@@ -20,6 +20,7 @@ import UniversalAuthGateway from './components/workstations/UniversalAuthGateway
 import SystemContingencyConsole from './components/workstations/SystemContingencyConsole';
 import SignInScreen from './components/auth/SignInScreen';
 import ResetPasswordScreen from './components/auth/ResetPasswordScreen';
+import ServerStatusBadge from './components/ServerStatusBadge';
 import { getStoredAuthUser, logoutUser } from './services/api';
 
 // Strict Role-Based Access Control (RBAC) Workstation Permission Matrix
@@ -30,10 +31,7 @@ const ROLE_WORKSTATION_MAP = {
     { id: 'technician', label: 'Laboratory Technician', icon: Activity, color: 'text-emerald-400', section: 'Clinical' },
     { id: 'front_desk', label: 'Front Desk & POS', icon: Users, color: 'text-purple-400', section: 'Clinical' },
     { id: 'pathologist', label: 'Consultant Pathologist', icon: ShieldCheck, color: 'text-rose-400', section: 'Clinical' },
-    { id: 'phlebotomist', label: 'Phlebotomist Mobile', icon: MapPin, color: 'text-orange-400', section: 'Clinical' },
     { id: 'finance', label: 'Corporate Finance', icon: DollarSign, color: 'text-teal-400', section: 'Finance' },
-    { id: 'doctor_portal', label: 'Referring Doctor Portal', icon: Stethoscope, color: 'text-blue-400', section: 'Portals' },
-    { id: 'patient_portal', label: 'Patient Health Vault', icon: User, color: 'text-teal-300', section: 'Portals' },
     { id: 'public_verify', label: 'Page 60: QR Verify Portal', icon: QrCode, color: 'text-amber-300', section: 'Portals' },
     { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
     { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'System' },
@@ -43,48 +41,54 @@ const ROLE_WORKSTATION_MAP = {
     { id: 'technician', label: 'Laboratory Technician', icon: Activity, color: 'text-emerald-400', section: 'Clinical' },
     { id: 'front_desk', label: 'Front Desk & POS', icon: Users, color: 'text-purple-400', section: 'Clinical' },
     { id: 'pathologist', label: 'Consultant Pathologist', icon: ShieldCheck, color: 'text-rose-400', section: 'Clinical' },
-    { id: 'phlebotomist', label: 'Phlebotomist Mobile', icon: MapPin, color: 'text-orange-400', section: 'Clinical' },
-    { id: 'finance', label: 'Corporate Finance', icon: DollarSign, color: 'text-teal-400', section: 'Finance' },
-    { id: 'doctor_portal', label: 'Referring Doctor Portal', icon: Stethoscope, color: 'text-blue-400', section: 'Portals' },
-    { id: 'patient_portal', label: 'Patient Health Vault', icon: User, color: 'text-teal-300', section: 'Portals' },
     { id: 'public_verify', label: 'Page 60: QR Verify Portal', icon: QrCode, color: 'text-amber-300', section: 'Portals' },
     { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'System' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
   ],
   RECEPTIONIST: [
     { id: 'front_desk', label: 'Front Desk & POS', icon: Users, color: 'text-purple-400', section: 'Reception & POS' },
-    { id: 'patient_portal', label: 'Patient Health Vault', icon: User, color: 'text-teal-300', section: 'Patient Records' },
     { id: 'public_verify', label: 'QR Authenticity Verify', icon: QrCode, color: 'text-amber-300', section: 'Verification' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
+    { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'System' },
   ],
   TECHNICIAN: [
     { id: 'technician', label: 'Laboratory Technician', icon: Activity, color: 'text-emerald-400', section: 'Bench Work' },
     { id: 'public_verify', label: 'QR Report Verify', icon: QrCode, color: 'text-amber-300', section: 'Verification' },
     { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'Contingency' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
   ],
   TECHNOLOGIST: [
     { id: 'technician', label: 'Medical Technologist Bench', icon: Activity, color: 'text-emerald-400', section: 'Bench Work' },
     { id: 'public_verify', label: 'QR Report Verify', icon: QrCode, color: 'text-amber-300', section: 'Verification' },
     { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'Contingency' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
   ],
   PATHOLOGIST: [
     { id: 'pathologist', label: 'Consultant Pathologist', icon: ShieldCheck, color: 'text-rose-400', section: 'Verification' },
-    { id: 'technician', label: 'Bench Results Review', icon: Activity, color: 'text-emerald-400', section: 'Clinical' },
     { id: 'public_verify', label: 'QR Report Seal Verify', icon: QrCode, color: 'text-amber-300', section: 'Verification' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
+    { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'System' },
   ],
   PHLEBOTOMIST: [
     { id: 'phlebotomist', label: 'Phlebotomist Mobile', icon: MapPin, color: 'text-orange-400', section: 'Field Collection' },
     { id: 'public_verify', label: 'QR Tube Verify', icon: QrCode, color: 'text-amber-300', section: 'Verification' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
+    { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'System' },
   ],
   FINANCE: [
     { id: 'finance', label: 'Corporate Finance & WHT', icon: DollarSign, color: 'text-teal-400', section: 'Ledgers' },
-    { id: 'front_desk', label: 'POS Billing Ledger', icon: Users, color: 'text-purple-400', section: 'Audits' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
+    { id: 'contingency', label: 'Page 59: Offline Buffer', icon: WifiOff, color: 'text-amber-400', section: 'System' },
   ],
   REFERRING_DOCTOR: [
     { id: 'doctor_portal', label: 'Referring Doctor Portal', icon: Stethoscope, color: 'text-blue-400', section: 'Clinical' },
     { id: 'public_verify', label: 'QR Report Verify', icon: QrCode, color: 'text-amber-300', section: 'Verification' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
   ],
   PATIENT: [
     { id: 'patient_portal', label: 'Patient Health Vault', icon: User, color: 'text-teal-300', section: 'Health Records' },
     { id: 'public_verify', label: 'QR Report Verify', icon: QrCode, color: 'text-amber-300', section: 'Verification' },
+    { id: 'universal_auth', label: 'Pages 57-58: Account & Security', icon: Lock, color: 'text-indigo-400', section: 'System' },
   ]
 };
 
@@ -224,35 +228,23 @@ export default function App() {
         <header className="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between shadow-sm z-10 flex-shrink-0">
           <div className="flex items-center gap-4">
             <h1 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-              {activeRole === 'super_admin' && 'Enterprise Multi-Branch Command Center (Pages 1-6)'}
-              {activeRole === 'lab_admin' && 'Branch Operations & Performance Workstation (Pages 7-12)'}
-              {activeRole === 'technician' && 'Specimen Accessioning & Analyzer Ingestion (Pages 13-18)'}
-              {activeRole === 'front_desk' && 'Patient Registration & POS Billing (Pages 19-24)'}
-              {activeRole === 'doctor_portal' && 'Physician Referral & Cumulative Trends (Pages 25-30)'}
-              {activeRole === 'patient_portal' && 'Patient Health Vault & PDF Reports (Pages 31-36)'}
-              {activeRole === 'pathologist' && 'Critical Value & Multi-Tier Verification (Pages 37-42)'}
-              {activeRole === 'phlebotomist' && 'Field Sample Collection & Cold-Chain (Pages 43-48)'}
-              {activeRole === 'finance' && 'Corporate Finance, B2B Billing & WHT (Pages 49-54)'}
+              {activeRole === 'super_admin' && 'Enterprise Command Center (Pages 1-7 and 56)'}
+              {activeRole === 'lab_admin' && 'Branch Operations (Pages 8-18)'}
+              {activeRole === 'technician' && 'Laboratory Bench (Pages 19-27)'}
+              {activeRole === 'front_desk' && 'Front Desk, POS and Collection (Pages 28-37)'}
+              {activeRole === 'doctor_portal' && 'Referring Doctor Portal (Pages 38-43)'}
+              {activeRole === 'patient_portal' && 'Patient Portal (Pages 44-48)'}
+              {activeRole === 'pathologist' && 'Pathologist Verification (Pages 49-52)'}
+              {activeRole === 'phlebotomist' && 'Home Collection (Pages 53-54)'}
+              {activeRole === 'finance' && 'Corporate and Insurance Billing (Page 55)'}
               {activeRole === 'public_verify' && 'Tamper-Proof Cryptographic QR Verification (Page 60)'}
               {activeRole === 'universal_auth' && 'Account, Security & Preferences (Pages 57 and 58)'}
               {activeRole === 'contingency' && 'System Status, Offline Cache & Error Contingency Console (Page 59)'}
             </h1>
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              HL7 Stream Active (12ms)
-            </span>
+            <ServerStatusBadge />
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Search Bar */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-              <input 
-                type="text" 
-                placeholder="Search MRN, Barcode, CNIC [Ctrl+K]..." 
-                className="pl-8 pr-3 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 w-52"
-              />
-            </div>
-
             {/* Current User Badge */}
             <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
               <div className="w-8 h-8 rounded-full bg-teal-100 border border-teal-300 text-teal-800 font-bold text-xs flex items-center justify-center">
