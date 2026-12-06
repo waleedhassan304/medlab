@@ -30,7 +30,8 @@ from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
 from apps.clinical import result_rules
 from apps.clinical.numbering import create_numbered_order
-from apps.clinical.derived import apply_derived, maybe_auto_verify
+from apps.compliance.equipment import calibration_lock
+from apps.clinical.derived import DERIVED, apply_derived, maybe_auto_verify
 from django.core.mail import send_mail
 from apps.compliance import westgard
 from apps.finance.commission import accrue_commission
@@ -827,13 +828,16 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             return Response({"error": "Result is already verified. Amend through the pathologist."}, status=status.HTTP_409_CONFLICT)
         if res.specimen.status != SpecimenStatus.RECEIVED_BENCH:
             return Response({"error": "Specimen must be accessioned at the bench first."}, status=status.HTTP_409_CONFLICT)
+        lock = calibration_lock(res.specimen.order.branch, res.analyte.department)
+        if lock:
+            return Response({"error": lock, "code": "CALIBRATION_LOCK"}, status=status.HTTP_423_LOCKED)
         text = str(request.data.get('value', '')).strip()
         if not text:
             return Response({"error": "value is required."}, status=status.HTTP_400_BAD_REQUEST)
         num = result_rules.parse_number(text)
         previous = (res.measured_value or '').strip()
         reason = str(request.data.get('reason', '')).strip()
-        if previous and previous != text and len(reason) < 5:
+        if previous and previous != text and len(reason) < 5 and res.analyte.code not in DERIVED:  # calculated rows may be replaced by a direct measurement
             return Response({"error": "Changing a saved result needs a reason (5+ characters).", "code": "REASON_REQUIRED", "previous": previous}, status=status.HTTP_400_BAD_REQUEST)
         fields = {'measured_value': text[:100], 'technician': request.user, 'unit': res.unit or res.analyte.unit}
         delta = None
@@ -1071,6 +1075,9 @@ class QualityControlRunViewSet(viewsets.ModelViewSet):
         analyte = Analyte.objects.filter(pk=d.get('analyte')).first()
         if not analyte:
             return Response({"error": "analyte is required."}, status=status.HTTP_400_BAD_REQUEST)
+        lock = request.user.assigned_branch_id and calibration_lock(request.user.assigned_branch, analyte.department)
+        if lock:
+            return Response({"error": lock, "code": "CALIBRATION_LOCK"}, status=status.HTTP_423_LOCKED)
         level = d.get('control_level', 'Level 2 (Normal/Target)')
         prev = list(QualityControlRun.objects.filter(analyte=analyte, control_level=level).order_by('-created_at', '-id')[:10])
         if prev and not prev[0].is_in_control and not prev[0].corrective_action:
