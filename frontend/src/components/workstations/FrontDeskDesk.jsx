@@ -1,3 +1,4 @@
+import { useSideNav } from '../SideNav';
 ﻿import React, { useState, useEffect, useCallback } from 'react';
 import { CheckCircle2, AlertTriangle, Printer, Save } from 'lucide-react';
 import {
@@ -76,10 +77,11 @@ export default function FrontDeskDesk() {
   };
 
   const tabs = [['dashboard', 'Page 28: Overview'], ['collection', 'Page 34: Collection Room'], ['home', 'Page 34: Home Visits'], ['pickup', 'Page 35: Report Pickup'], ['dues', 'Pages 33 and 36: Dues & Receipts'], ['cash', 'Page 37: Cash Close']];
+  const hosted = useSideNav('desk', tabs.map(([id, label]) => ({ id, label })), tab, (id) => setTab(id), 'queue');
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+      <div className={hosted ? 'hidden' : "flex flex-wrap gap-2"}>
         {tabs.map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${tab === id ? 'bg-purple-700 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}>{label}</button>
         ))}
