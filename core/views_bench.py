@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.shifts.assignment import name_of
 from apps.accounts.permissions import RoleAccess, BENCH, is_super
 from apps.clinical.models import Result, Specimen, SpecimenStatus
 from apps.compliance.audit import log_action
@@ -166,6 +167,7 @@ class WorklistView(BenchView):
                 'specimen_id': s.id, 'barcode': s.barcode, 'priority': o.priority, 'mr_number': o.patient.mr_number,
                 'patient': o.patient.full_name, 'age': o.patient.age_years, 'sex': o.patient.gender,
                 'profiles': [p.name for p in o.profiles.all()], 'department': s.department.name,
+                'assigned_technician': name_of(o.assigned_technician), 'mine': o.assigned_technician_id == request.user.id,
                 'order_id': o.id, 'order_number': o.order_number, 'target_minutes': target, 'elapsed_minutes': elapsed,
                 'overdue': elapsed > target, 'result_count': len(results), 'pending_results': len(pending),
                 'state': 'Results pending' if pending or not results else 'Ready for verification',
