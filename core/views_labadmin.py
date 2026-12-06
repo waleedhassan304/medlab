@@ -110,6 +110,8 @@ class TechnicianActivityView(LabAdminView):
                 'results_entered': Result.objects.filter(technician=u, created_at__date__range=(d_from, d_to)).count(),
                 'specimens_received': Specimen.objects.filter(technician_receiver=u, received_at_bench__date__range=(d_from, d_to)).count(),
                 'qc_runs': QualityControlRun.objects.filter(technician=u, created_at__date__range=(d_from, d_to)).count(),
+                'patients_attended': Result.objects.filter(technician=u, created_at__date__range=(d_from, d_to)).values('specimen__order__patient').distinct().count(),
+                'revenue_processed': float(DiagnosticOrder.objects.filter(pk__in=Result.objects.filter(technician=u, created_at__date__range=(d_from, d_to)).values('specimen__order')).aggregate(s=models.Sum('net_payable'))['s'] or ZERO),
                 'handover_notes': list(att.exclude(handover_notes__isnull=True).exclude(handover_notes='').values_list('handover_notes', flat=True)[:3]),
             })
         rejected = Specimen.objects.filter(order__branch=b, status=SpecimenStatus.REJECTED,
