@@ -81,17 +81,17 @@ Page | Role | Status | Evidence | Phase
 41 Commission statements | Doctor | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
 42 Analytics | Doctor | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
 43 Profile and signature | Doctor | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
-44 Patient home | Patient | Built | `getOrders` | 24
-45 Registration and booking | Patient | Missing | no booking model | 24 (`HomeCollectionRequest`)
-46 GPS tracking | Patient | Missing | no coordinates stored | 24
-47 Report vault | Patient | Gap | PDF and share link dead | 24
-48 Biomarker trends | Patient | Gap | derive from `Result`, no endpoint | 24
+44 Patient home | Patient | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
+45 Registration and booking | Patient | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
+46 GPS tracking | Patient | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
+47 Report vault | Patient | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
+48 Biomarker trends | Patient | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
 49 Pathologist dashboard | Pathologist | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
 50 Verification and signing | Pathologist | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
 51 Narrative studio | Pathologist | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
 52 Critical management | Pathologist | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
-53 Phlebotomist dashboard | Phlebotomist | Gap | GPS button dead | 24
-54 Bedside scan | Phlebotomist | Built | `confirmSpecimenCollection` | 24
+53 Phlebotomist dashboard | Phlebotomist | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
+54 Bedside scan | Phlebotomist | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
 55 B2B billing | Finance | Missing | no client model, 2 dead buttons | 25 (`CorporateClient`)
 56 Consolidated P and L | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
 57 Auth, MFA, biometric | Universal | Gap | `loginUser` only, MFA local | 25
@@ -99,7 +99,7 @@ Page | Role | Status | Evidence | Phase
 59 Offline and maintenance | Universal | Gap | 3 dead buttons, sync API exists | 25
 60 Public QR verify | Public | Missing | no verify endpoint found in `core/urls.py` | 25 (`report_hash`)
 
-Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 23: pages 38 to 43 and 49 to 52 built. After Phase 22: pages 28 and 33 to 37 built under the no gateway and no SMS rule. After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
+Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 24: pages 44 to 48, 53 and 54 built. After Phase 23: pages 38 to 43 and 49 to 52 built. After Phase 22: pages 28 and 33 to 37 built under the no gateway and no SMS rule. After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
 
 ## Planned schema (confirmed against audit)
 All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
