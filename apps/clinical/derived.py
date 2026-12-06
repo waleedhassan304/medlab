@@ -63,7 +63,7 @@ def maybe_auto_verify(order):
         return False
     if any(r.is_abnormal or r.is_critical_high or r.is_critical_low or r.delta_flag for r in rows):
         return False
-    if any(s.status != SpecimenStatus.RECEIVED_BENCH for s in order.specimens.exclude(status=SpecimenStatus.REJECTED)):
+    if any(s.status != SpecimenStatus.RECEIVED_BENCH for s in order.specimens.filter(parent__isnull=True).exclude(status=SpecimenStatus.REJECTED)):
         return False
     if open_qc_lock([r.analyte_id for r in rows]):
         return False
