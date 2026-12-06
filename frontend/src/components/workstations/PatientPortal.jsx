@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { User, FileText, CalendarPlus, LineChart, MapPin, CheckCircle2, AlertTriangle, Link2 } from 'lucide-react';
 import {
   getPatientDashboard, getPatientReports, viewReportPdf, createShareLink, getBiomarkers, getProfiles, getBookingSlots,
-  getBookings, createBooking, cancelBooking, trackBooking
+  getBookings, createBooking, cancelBooking, trackBooking, getPatientInvoices, getPatientDocuments, uploadPatientDocument, downloadPatientDocument
 } from '../../services/api';
 
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-teal-500';
@@ -36,6 +36,11 @@ export default function PatientPortal() {
   const [address, setAddress] = useState('');
   const [bookings, setBookings] = useState([]);
   const [track, setTrack] = useState(null);
+  const [bill, setBill] = useState(null);
+  const [docs, setDocs] = useState([]);
+  const [docKind, setDocKind] = useState('ID_CARD');
+  const loadDocs = () => getPatientDocuments().then((r) => r.success && setDocs(r.data));
+  const upload = async (e) => { const f = e.target.files[0]; if (!f) return; const r = await uploadPatientDocument(f, docKind); e.target.value = ''; r.success ? (say(true, 'Document uploaded.'), loadDocs()) : say(false, r.error); };
 
   const loadBookings = useCallback(async () => setBookings(await getBookings()), []);
   const loadSlots = useCallback(async (d = date) => { const r = await getBookingSlots(d); r.success ? setSlots(r.data) : say(false, r.error); }, [date]);
@@ -43,6 +48,7 @@ export default function PatientPortal() {
   useEffect(() => {
     if (tab === 'home') getPatientDashboard().then((r) => (r.success ? setDash(r.data) : say(false, r.error)));
     if (tab === 'reports') getPatientReports().then((r) => (r.success ? setReports(r.data) : say(false, r.error)));
+    if (tab === 'billing') { getPatientInvoices().then((r) => (r.success ? setBill(r.data) : say(false, r.error))); loadDocs(); }
     if (tab === 'trends') getBiomarkers().then((r) => (r.success ? setBio(r.data) : say(false, r.error)));
     if (tab === 'book') { getProfiles().then(setProfiles); loadSlots(); loadBookings(); }
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,7 +76,7 @@ export default function PatientPortal() {
   const doTrack = async (id) => { const r = await trackBooking(id); r.success ? setTrack(r.data) : say(false, r.error); };
   const cancel = async (id) => { const r = await cancelBooking(id); r.success ? (say(true, 'Visit cancelled.'), loadBookings()) : say(false, r.error); };
 
-  const tabs = [['home', User, 'Home'], ['reports', FileText, 'My Reports'], ['trends', LineChart, 'Health Trends'], ['book', CalendarPlus, 'Book Home Sampling']];
+  const tabs = [['home', User, 'Home'], ['reports', FileText, 'My Reports'], ['trends', LineChart, 'Health Trends'], ['billing', FileText, 'Billing and Documents'], ['book', CalendarPlus, 'Book Home Sampling']];
 
   return (
     <div className="space-y-6">
@@ -100,7 +106,16 @@ export default function PatientPortal() {
           <tbody className="divide-y">{bio.length === 0 && <tr><td colSpan={6} className="py-4 text-center text-slate-400">Trends appear after your first released report.</td></tr>}
             {bio.map((b) => (<tr key={b.analyte_id}><td className="py-2 px-3 font-bold">{b.analyte}</td><td className={`py-2 px-3 font-mono ${b.abnormal ? 'text-amber-700 font-bold' : ''}`}>{b.latest} {b.unit}</td><td className="py-2 px-3 font-mono">{b.previous ?? '-'}</td><td className="py-2 px-3 font-mono">{b.range || '-'}</td><td className={`py-2 px-3 font-bold ${TREND_TONE[b.trend] || ''}`}>{b.trend}</td><td className="py-2 px-3"><Spark points={b.points} /></td></tr>))}</tbody></table></div>)}
 
-      {tab === 'book' && (
+      {tab === 'billing' && bill && (
+<div className="space-y-4">
+  <div className="grid grid-cols-3 gap-3"><Card label="Billed" value={money(bill.total_billed)} /><Card label="Paid" value={money(bill.total_paid)} /><Card label="Outstanding" value={money(bill.total_dues)} /></div>
+  <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6"><table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Invoice</th><th className="py-2 px-3">Date</th><th className="py-2 px-3">Net</th><th className="py-2 px-3">Paid</th><th className="py-2 px-3">Dues</th></tr></thead>
+    <tbody className="divide-y">{bill.invoices.length === 0 && <tr><td colSpan="5" className="py-4 text-center text-slate-400">No invoices yet.</td></tr>}{bill.invoices.map((i) => (<tr key={i.invoice_number}><td className="py-2 px-3 font-mono">{i.invoice_number}</td><td className="py-2 px-3">{i.date}</td><td className="py-2 px-3">{money(i.net)}</td><td className="py-2 px-3">{money(i.paid)}</td><td className="py-2 px-3">{money(i.dues)}</td></tr>))}</tbody></table></div>
+  <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3"><h3 className="font-bold text-sm">My documents</h3>
+    <div className="flex gap-2 items-end"><Field label="Type"><select className={inputCls} value={docKind} onChange={(e) => setDocKind(e.target.value)}><option value="ID_CARD">ID card</option><option value="INSURANCE">Insurance card</option><option value="OTHER">Other</option></select></Field><Field label="File (PDF, PNG or JPEG, up to 3 MB)"><input type="file" accept=".pdf,.png,.jpg,.jpeg" className={inputCls} onChange={upload} /></Field></div>
+    <ul className="text-xs divide-y">{docs.map((d) => (<li key={d.id} className="py-2 flex justify-between"><span>{d.kind}: {d.name}</span><button className={ghostCls} onClick={() => downloadPatientDocument(d.id, d.name)}>Download</button></li>))}</ul></div>
+</div>)}
+{tab === 'book' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
             <h3 className="font-bold text-base">Book a home blood draw</h3>
