@@ -1,5 +1,8 @@
-from rest_framework import viewsets, permissions, status
+﻿from rest_framework import viewsets, permissions, status
+from apps.accounts.permissions import RoleAccess, BranchScopedMixin, ALL_STAFF, BENCH, is_super
+from apps.compliance.audit import log_action
 from rest_framework.response import Response
+from rest_framework.authtoken.models import Token
 from rest_framework.views import APIView
 from rest_framework.decorators import action
 from django.contrib.auth import get_user_model, authenticate
@@ -18,18 +21,45 @@ from core.serializers import (
     UserSerializer, BranchSerializer, DepartmentSerializer, ProfileSerializer, AnalyteSerializer,
     PatientSerializer, DiagnosticOrderSerializer, SpecimenSerializer, ResultSerializer,
     InvoiceSerializer, PaymentSerializer, DoctorCommissionEntrySerializer, ShiftRosterSerializer,
-    QualityControlRunSerializer, AdverseIncidentSerializer
+    QualityControlRunSerializer, AdverseIncidentSerializer, ReferenceIntervalSerializer,
+    DoctorCommissionRuleSerializer, AuditLogSerializer
 )
+from apps.catalog.models import ReferenceInterval
+from apps.finance.models import DoctorCommissionRule
+from apps.compliance.models import AuditLog
+from rest_framework.exceptions import ValidationError
 from apps.clinical.tasks import generate_patient_report_pdf, calculate_doctor_commission_task
 
 User = get_user_model()
+
+class AuditedMixin:
+    """Write an AuditLog row on create, update and delete. Detail lists changed field names only."""
+    audit_prefix = 'record'
+
+    def _fields(self):
+        return sorted(k for k in self.request.data.keys() if k != 'password')
+
+    def perform_create(self, serializer):
+        obj = serializer.save()
+        log_action(self.request, f'{self.audit_prefix}.create', obj, {'fields': self._fields()})
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        log_action(self.request, f'{self.audit_prefix}.update', obj, {'fields': self._fields()})
+
+    def perform_destroy(self, instance):
+        log_action(self.request, f'{self.audit_prefix}.delete', instance)
+        instance.delete()
+
 
 class HL7IngestionView(APIView):
     """
     Direct Machine-Interface Ingestion Endpoint.
     Receives raw HL7 v2.x ORU^R01 packets from analyzers over HTTP MLLP bridge.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
 
     def post(self, request):
         raw_hl7 = request.data.get('raw_message') or request.body.decode('utf-8')
@@ -37,6 +67,7 @@ class HL7IngestionView(APIView):
             return Response({"error": "No HL7 payload provided"}, status=status.HTTP_400_BAD_REQUEST)
         
         result = HL7MessageParser.ingest_hl7_message(raw_hl7)
+        log_action(request, 'hl7.ingest', 'HL7', {'bytes': len(raw_hl7), 'ok': not (isinstance(result, dict) and bool(result.get('error')))})
         return Response(result, status=status.HTTP_200_OK)
 
 class DashboardStatsView(APIView):
@@ -44,15 +75,27 @@ class DashboardStatsView(APIView):
     Aggregated enterprise metrics directly computed from PostgreSQL OLTP database.
     Used by Super Admin (Pages 1-6) and Lab Admin (Pages 7-12).
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF
+    write_roles = []
 
     def get(self, request):
-        total_patients = Patient.objects.count()
-        total_orders = DiagnosticOrder.objects.count()
-        today_orders = DiagnosticOrder.objects.filter(created_at__date=datetime.date.today()).count()
-        verified_orders = DiagnosticOrder.objects.filter(status=OrderStatus.VERIFIED).count()
-        critical_holds = Result.objects.filter(is_critical_high=True).count() + Result.objects.filter(is_critical_low=True).count()
-        total_revenue = Invoice.objects.filter(is_fully_paid=True).aggregate(models.Sum('paid_amount'))['paid_amount__sum'] or Decimal("0.00")
+        bid = None if is_super(request.user) else (request.user.assigned_branch_id or -1)
+        patients_qs = Patient.objects.all()
+        orders_qs = DiagnosticOrder.objects.all()
+        results_qs = Result.objects.all()
+        invoices_qs = Invoice.objects.all()
+        if bid is not None:
+            patients_qs = patients_qs.filter(registered_branch_id=bid)
+            orders_qs = orders_qs.filter(branch_id=bid)
+            results_qs = results_qs.filter(specimen__order__branch_id=bid)
+            invoices_qs = invoices_qs.filter(branch_id=bid)
+        total_patients = patients_qs.count()
+        total_orders = orders_qs.count()
+        today_orders = orders_qs.filter(created_at__date=datetime.date.today()).count()
+        verified_orders = orders_qs.filter(status=OrderStatus.VERIFIED).count()
+        critical_holds = results_qs.filter(is_critical_high=True).count() + results_qs.filter(is_critical_low=True).count()
+        total_revenue = invoices_qs.filter(is_fully_paid=True).aggregate(models.Sum('paid_amount'))['paid_amount__sum'] or Decimal("0.00")
         branches_count = Branch.objects.filter(is_active=True).count()
 
         return Response({
@@ -67,17 +110,66 @@ class DashboardStatsView(APIView):
             "avg_tat_minutes": 54
         })
 
-class UserViewSet(viewsets.ModelViewSet):
+class UserViewSet(AuditedMixin, BranchScopedMixin, viewsets.ModelViewSet):
+    audit_prefix = 'user'
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF
+    write_roles = ['SUPER_ADMIN']
+    action_roles = {'roles': ALL_STAFF, 'add_doctor': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST'], 'set_password': ['SUPER_ADMIN'], 'deactivate': ['SUPER_ADMIN']}
+    branch_field = 'assigned_branch'
 
     def get_queryset(self):
-        qs = User.objects.all()
+        if self.request.user.role in ('SUPER_ADMIN', 'LAB_ADMIN'):
+            qs = self.scope_queryset(User.objects.all())
+        else:
+            qs = User.objects.filter(role='REFERRING_DOCTOR')
         role = self.request.query_params.get('role')
         if role:
             qs = qs.filter(role=role)
-        return qs
+        return qs.order_by('id')
+
+    @staticmethod
+    def _is_last_super(user):
+        return user.role == 'SUPER_ADMIN' and user.is_active and \
+            not User.objects.filter(role='SUPER_ADMIN', is_active=True).exclude(pk=user.pk).exists()
+
+    def perform_update(self, serializer):
+        inst = serializer.instance
+        new_role = serializer.validated_data.get('role', inst.role)
+        new_active = serializer.validated_data.get('is_active', inst.is_active)
+        if self._is_last_super(inst) and (new_role != 'SUPER_ADMIN' or not new_active):
+            raise ValidationError({"error": "Cannot demote or deactivate the last active Super Administrator."})
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        if self._is_last_super(instance):
+            raise ValidationError({"error": "Cannot delete the last active Super Administrator."})
+        super().perform_destroy(instance)
+
+    @action(detail=True, methods=['post'])
+    def set_password(self, request, pk=None):
+        user = self.get_object()
+        password = request.data.get('password', '')
+        if len(password) < 8:
+            return Response({"error": "Password must be at least 8 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(password)
+        user.save(update_fields=['password'])
+        Token.objects.filter(user=user).delete()
+        log_action(request, 'user.set_password', user)
+        return Response({"status": "SUCCESS"})
+
+    @action(detail=True, methods=['post'])
+    def deactivate(self, request, pk=None):
+        user = self.get_object()
+        if self._is_last_super(user):
+            return Response({"error": "Cannot deactivate the last active Super Administrator."}, status=status.HTTP_400_BAD_REQUEST)
+        user.is_active = False
+        user.save(update_fields=['is_active'])
+        Token.objects.filter(user=user).delete()
+        log_action(request, 'user.deactivate', user)
+        return Response({"status": "SUCCESS"})
 
     @action(detail=False, methods=['get'])
     def roles(self, request):
@@ -111,7 +203,7 @@ class UserViewSet(viewsets.ModelViewSet):
             username = f"{base_username}_{suffix}"
             suffix += 1
 
-        branch = Branch.objects.first()
+        branch = request.user.assigned_branch or Branch.objects.first()
 
         user = User.objects.create(
             username=username,
@@ -147,28 +239,39 @@ class UserViewSet(viewsets.ModelViewSet):
             "commission_rate": float(commission_rate)
         }, status=status.HTTP_201_CREATED)
 
-class BranchViewSet(viewsets.ModelViewSet):
+class BranchViewSet(AuditedMixin, viewsets.ModelViewSet):
+    audit_prefix = 'branch'
     queryset = Branch.objects.all()
     serializer_class = BranchSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF
+    write_roles = ['SUPER_ADMIN']
 
 class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF + ['REFERRING_DOCTOR']
+    write_roles = ['SUPER_ADMIN']
 
-class ProfileViewSet(viewsets.ModelViewSet):
+class ProfileViewSet(AuditedMixin, viewsets.ModelViewSet):
+    audit_prefix = 'profile'
     queryset = Profile.objects.all().order_by('code')
     serializer_class = ProfileSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF + ['REFERRING_DOCTOR']
+    write_roles = ['SUPER_ADMIN']
+    action_roles = {'update_discount_policy': ['SUPER_ADMIN', 'LAB_ADMIN']}
 
     @action(detail=True, methods=['post', 'patch'])
     def update_discount_policy(self, request, pk=None):
         profile = self.get_object()
         max_disc = request.data.get('max_discount_percentage')
         if max_disc is not None:
+            old = profile.max_discount_percentage
             profile.max_discount_percentage = Decimal(str(max_disc))
             profile.save()
+            log_action(request, 'profile.discount_change', profile, {'field': 'max_discount_percentage', 'old': str(old), 'new': str(profile.max_discount_percentage)})
             return Response({
                 "status": "SUCCESS",
                 "id": profile.id,
@@ -178,18 +281,26 @@ class ProfileViewSet(viewsets.ModelViewSet):
             })
         return Response({"error": "max_discount_percentage is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-class AnalyteViewSet(viewsets.ModelViewSet):
+class AnalyteViewSet(AuditedMixin, viewsets.ModelViewSet):
+    audit_prefix = 'analyte'
     queryset = Analyte.objects.all()
     serializer_class = AnalyteSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF + ['REFERRING_DOCTOR']
+    write_roles = ['SUPER_ADMIN']
 
-class PatientViewSet(viewsets.ModelViewSet):
+class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Patient.objects.all().order_by('-created_at')
     serializer_class = PatientSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF + ['REFERRING_DOCTOR', 'PATIENT']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST']
+    branch_field = 'registered_branch'
+    doctor_field = 'orders__referring_doctor'
+    patient_field = 'user_account'
 
     def perform_create(self, serializer):
-        branch = Branch.objects.first()
+        branch = self.request.user.assigned_branch or Branch.objects.first()
         kwargs = {}
         if not serializer.validated_data.get('mr_number'):
             count = Patient.objects.count() + 1
@@ -202,9 +313,9 @@ class PatientViewSet(viewsets.ModelViewSet):
     def search(self, request):
         q = request.query_params.get('q', '').strip()
         if not q:
-            patients = Patient.objects.all().order_by('-created_at')[:50]
+            patients = self.get_queryset().order_by('-created_at')[:50]
         else:
-            patients = Patient.objects.filter(
+            patients = self.get_queryset().filter(
                 models.Q(full_name__icontains=q) |
                 models.Q(phone_number__icontains=q) |
                 models.Q(mr_number__icontains=q) |
@@ -233,13 +344,19 @@ class PatientViewSet(viewsets.ModelViewSet):
             "orders": serializer.data
         })
 
-class DiagnosticOrderViewSet(viewsets.ModelViewSet):
+class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = DiagnosticOrder.objects.all().order_by('-created_at')
     serializer_class = DiagnosticOrderSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF + ['REFERRING_DOCTOR', 'PATIENT']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'PATHOLOGIST', 'REFERRING_DOCTOR']
+    action_roles = {'verify_order': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'], 'sign_report': ['SUPER_ADMIN', 'PATHOLOGIST'], 'create_order_with_billing': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'REFERRING_DOCTOR']}
+    branch_field = 'branch'
+    doctor_field = 'referring_doctor'
+    patient_field = 'patient__user_account'
 
     def get_queryset(self):
-        qs = DiagnosticOrder.objects.all().order_by('-created_at')
+        qs = self.scope_queryset(DiagnosticOrder.objects.all().order_by('-created_at'))
         patient_id = self.request.query_params.get('patient') or self.request.query_params.get('patient_id')
         mr_number = self.request.query_params.get('mr_number')
         if patient_id:
@@ -253,6 +370,7 @@ class DiagnosticOrderViewSet(viewsets.ModelViewSet):
         order = self.get_object()
         order.status = OrderStatus.VERIFIED
         order.save()
+        log_action(request, 'order.verify', order, {'order_number': order.order_number})
 
         # Check for critical panic findings to trigger urgent notification
         critical_results = Result.objects.filter(specimen__order=order, is_critical_high=True) | Result.objects.filter(specimen__order=order, is_critical_low=True)
@@ -287,6 +405,7 @@ class DiagnosticOrderViewSet(viewsets.ModelViewSet):
         
         order.status = OrderStatus.DELIVERED
         order.save()
+        log_action(request, 'order.sign', order, {'order_number': order.order_number})
 
         # Dispatch verified report PDF via SMTP
         from apps.clinical.email_service import send_verified_report_email
@@ -308,7 +427,7 @@ class DiagnosticOrderViewSet(viewsets.ModelViewSet):
     def create_order_with_billing(self, request):
         data = request.data
         with transaction.atomic():
-            branch = Branch.objects.first()
+            branch = request.user.assigned_branch or Branch.objects.first()
             
             # 1. Resolve Patient
             patient = None
@@ -553,10 +672,14 @@ class DiagnosticOrderViewSet(viewsets.ModelViewSet):
                 "items": order_items_record
             }, status=status.HTTP_201_CREATED)
 
-class SpecimenViewSet(viewsets.ModelViewSet):
+class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Specimen.objects.all().order_by('-id')
     serializer_class = SpecimenSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', *BENCH, 'PATHOLOGIST', 'PHLEBOTOMIST']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']
+    action_roles = {'confirm_collection': ['SUPER_ADMIN', 'LAB_ADMIN', 'PHLEBOTOMIST']}
+    branch_field = 'order__branch'
 
     @action(detail=True, methods=['post'])
     def confirm_collection(self, request, pk=None):
@@ -570,25 +693,43 @@ class SpecimenViewSet(viewsets.ModelViewSet):
             "message": f"Specimen {sp.barcode} draw confirmed. Cold chain logged at {temp}."
         })
 
-class ResultViewSet(viewsets.ModelViewSet):
+class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Result.objects.all().order_by('-created_at')
     serializer_class = ResultSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', *BENCH, 'PATHOLOGIST', 'REFERRING_DOCTOR', 'PATIENT']
+    write_roles = ['SUPER_ADMIN', *BENCH, 'PATHOLOGIST']
+    branch_field = 'specimen__order__branch'
+    doctor_field = 'specimen__order__referring_doctor'
+    patient_field = 'specimen__order__patient__user_account'
 
-class InvoiceViewSet(viewsets.ModelViewSet):
+class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Invoice.objects.all().order_by('-created_at')
     serializer_class = InvoiceSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST', 'PATIENT']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']
+    branch_field = 'branch'
+    patient_field = 'patient__user_account'
 
-class PaymentViewSet(viewsets.ModelViewSet):
+class PaymentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Payment.objects.all().order_by('-created_at')
     serializer_class = PaymentSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST', 'PATIENT']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']
+    branch_field = 'invoice__branch'
+    patient_field = 'invoice__patient__user_account'
 
-class DoctorCommissionEntryViewSet(viewsets.ModelViewSet):
+class DoctorCommissionEntryViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = DoctorCommissionEntry.objects.all().order_by('-created_at')
     serializer_class = DoctorCommissionEntrySerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'REFERRING_DOCTOR']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']
+    action_roles = {'settle_payout': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']}
+    branch_field = 'invoice__branch'
+    doctor_field = 'doctor'
 
     @action(detail=True, methods=['post'])
     def settle_payout(self, request, pk=None):
@@ -596,26 +737,35 @@ class DoctorCommissionEntryViewSet(viewsets.ModelViewSet):
         comm.is_settled = True
         comm.settlement_reference = f"IBFT-1LINK-{timezone.now().strftime('%Y%m%d%H%M%S')}"
         comm.save()
+        log_action(request, 'commission.settle', comm, {'reference': comm.settlement_reference})
         return Response({
             "status": "SUCCESS",
             "message": f"Commission for {comm.doctor.username} successfully settled via 1Link IBFT.",
             "reference": comm.settlement_reference
         })
 
-class ShiftRosterViewSet(viewsets.ModelViewSet):
+class ShiftRosterViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = ShiftRoster.objects.all().order_by('-date')
     serializer_class = ShiftRosterSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN']
+    branch_field = 'branch'
 
 class QualityControlRunViewSet(viewsets.ModelViewSet):
     queryset = QualityControlRun.objects.all().order_by('-created_at')
     serializer_class = QualityControlRunSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
 
-class AdverseIncidentViewSet(viewsets.ModelViewSet):
+class AdverseIncidentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = AdverseIncident.objects.all().order_by('-created_at')
     serializer_class = AdverseIncidentSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST', 'PHLEBOTOMIST']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
+    branch_field = 'branch'
 
 
 
@@ -644,7 +794,9 @@ class SyncBatchView(APIView):
     Receives batch of locally queued actions (SQLite / IndexedDB buffer),
     applies idempotency keys, and returns per-action status.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF + ['REFERRING_DOCTOR']
+    write_roles = ALL_STAFF + ['REFERRING_DOCTOR']
 
     def post(self, request):
         actions = request.data.get('actions', [])
@@ -712,6 +864,7 @@ class AuthLoginView(APIView):
 
         if user:
             if not user.is_active:
+                log_action(request, 'auth.login_blocked', 'User', {'username': username}, actor=user)
                 return Response(
                     {"error": "This account is inactive. Please contact Lab Administrator."},
                     status=status.HTTP_403_FORBIDDEN
@@ -724,10 +877,14 @@ class AuthLoginView(APIView):
                 'TECHNOLOGIST': 'technician',
                 'TECHNICIAN': 'technician',
                 'RECEPTIONIST': 'front_desk',
+            'FINANCE': 'finance',
                 'PHLEBOTOMIST': 'phlebotomist',
                 'REFERRING_DOCTOR': 'doctor_portal',
                 'PATIENT': 'patient_portal',
             }
+
+            token, _ = Token.objects.get_or_create(user=user)
+            log_action(request, 'auth.login', 'User', {'username': user.username}, actor=user)
 
             branch_info = None
             if user.assigned_branch:
@@ -753,9 +910,10 @@ class AuthLoginView(APIView):
                 "assigned_branch": branch_info,
                 "is_staff": user.is_staff,
                 "is_superuser": user.is_superuser,
-                "token": f"jwt_bearer_{user.username}_{int(timezone.now().timestamp())}"
+                "token": token.key
             }, status=status.HTTP_200_OK)
 
+        log_action(request, 'auth.login_failed', 'User', {'username': username[:60]})
         return Response(
             {"error": "Invalid credentials. Default test password is 'MedLab2026!'."},
             status=status.HTTP_401_UNAUTHORIZED
@@ -769,6 +927,9 @@ class AuthLogoutView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
+        if request.user.is_authenticated:
+            Token.objects.filter(user=request.user).delete()
+            log_action(request, 'auth.logout', 'User', {'username': request.user.username})
         return Response({"message": "Successfully logged out from MedLab LIMS."}, status=status.HTTP_200_OK)
 
 
@@ -776,15 +937,11 @@ class AuthMeView(APIView):
     """
     Current Authenticated User Identity Endpoint.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        username = request.query_params.get('username')
-        if not username:
-            return Response({"error": "Username parameter required"}, status=status.HTTP_400_BAD_REQUEST)
-
         try:
-            user = User.objects.get(username=username)
+            user = request.user
             role_to_workstation = {
                 'SUPER_ADMIN': 'super_admin',
                 'LAB_ADMIN': 'lab_admin',
@@ -792,6 +949,7 @@ class AuthMeView(APIView):
                 'TECHNOLOGIST': 'technician',
                 'TECHNICIAN': 'technician',
                 'RECEPTIONIST': 'front_desk',
+            'FINANCE': 'finance',
                 'PHLEBOTOMIST': 'phlebotomist',
                 'REFERRING_DOCTOR': 'doctor_portal',
                 'PATIENT': 'patient_portal',
@@ -825,3 +983,100 @@ class AuthMeView(APIView):
             return Response({"error": "User does not exist"}, status=status.HTTP_404_NOT_FOUND)
 
 
+
+
+class ReferenceIntervalViewSet(AuditedMixin, viewsets.ModelViewSet):
+    queryset = ReferenceInterval.objects.all().order_by('analyte_id', 'gender', 'age_min_years')
+    serializer_class = ReferenceIntervalSerializer
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ALL_STAFF
+    write_roles = ['SUPER_ADMIN']
+    audit_prefix = 'reference_interval'
+
+
+class DoctorCommissionRuleViewSet(AuditedMixin, viewsets.ModelViewSet):
+    """Page 4. Editing a rule never touches already created commission entries."""
+    queryset = DoctorCommissionRule.objects.select_related('doctor').order_by('doctor__first_name', '-id')
+    serializer_class = DoctorCommissionRuleSerializer
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']
+    write_roles = ['SUPER_ADMIN']
+    audit_prefix = 'commission_rule'
+
+
+class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+    """Page 6. Read only, Super Admin only. Filters: actor, action, date_from, date_to."""
+    queryset = AuditLog.objects.select_related('actor').all()
+    serializer_class = AuditLogSerializer
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN']
+    write_roles = []
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        q = self.request.query_params
+        if q.get('actor'):
+            qs = qs.filter(actor__username__icontains=q['actor'])
+        if q.get('action'):
+            qs = qs.filter(action__startswith=q['action'])
+        if q.get('date_from'):
+            qs = qs.filter(created_at__date__gte=q['date_from'])
+        if q.get('date_to'):
+            qs = qs.filter(created_at__date__lte=q['date_to'])
+        return qs
+
+    @action(detail=False, methods=['get'])
+    def export(self, request):
+        import csv
+        from django.http import HttpResponse
+        resp = HttpResponse(content_type='text/csv')
+        resp['Content-Disposition'] = 'attachment; filename="audit-log.csv"'
+        w = csv.writer(resp)
+        w.writerow(['time', 'actor', 'role', 'action', 'entity', 'entity_id', 'detail'])
+        for r in self.get_queryset()[:5000]:
+            w.writerow([r.created_at.isoformat(), r.actor.username if r.actor else '', r.actor_role, r.action, r.entity_type, r.entity_id, r.detail])
+        log_action(request, 'audit.export', 'AuditLog')
+        return resp
+
+
+class ConsolidatedPnLView(APIView):
+    """Page 56. Per branch revenue, discounts, dues and commission from Invoice and DoctorCommissionEntry."""
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'FINANCE']
+    write_roles = []
+
+    def get(self, request):
+        inv = Invoice.objects.all()
+        com = DoctorCommissionEntry.objects.all()
+        d_from, d_to = request.query_params.get('from'), request.query_params.get('to')
+        if d_from:
+            inv, com = inv.filter(created_at__date__gte=d_from), com.filter(created_at__date__gte=d_from)
+        if d_to:
+            inv, com = inv.filter(created_at__date__lte=d_to), com.filter(created_at__date__lte=d_to)
+        zero = Decimal('0.00')
+        rows = []
+        for b in Branch.objects.filter(is_active=True).order_by('code'):
+            i = inv.filter(branch=b).aggregate(
+                gross=models.Sum('gross_amount'), disc=models.Sum('discount_amount'), net=models.Sum('net_amount'),
+                paid=models.Sum('paid_amount'), dues=models.Sum('dues_amount'))
+            c = com.filter(invoice__branch=b).aggregate(c=models.Sum('commission_earned'))['c'] or zero
+            net = i['net'] or zero
+            rows.append({
+                'branch_id': b.id, 'branch_code': b.code, 'branch_name': b.name,
+                'gross': float(i['gross'] or zero), 'discounts': float(i['disc'] or zero),
+                'net_billed': float(net), 'collected': float(i['paid'] or zero), 'dues': float(i['dues'] or zero),
+                'commission': float(c), 'operating_margin': float(net - c),
+            })
+        totals = {k: round(sum(r[k] for r in rows), 2) for k in ('gross', 'discounts', 'net_billed', 'collected', 'dues', 'commission', 'operating_margin')}
+        return Response({'from': d_from, 'to': d_to, 'branches': rows, 'totals': totals})
+
+
+class HL7MessagesView(APIView):
+    """Page 5. Last 50 HL7 ingest events."""
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = ['SUPER_ADMIN', 'LAB_ADMIN']
+    write_roles = []
+
+    def get(self, request):
+        rows = AuditLog.objects.filter(action='hl7.ingest').order_by('-created_at')[:50]
+        return Response(AuditLogSerializer(rows, many=True).data)
