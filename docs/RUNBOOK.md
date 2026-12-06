@@ -15,9 +15,10 @@ Demo logins (password `MedLab2026!`): admin, labadmin, pathologist, technologist
 ## Tests
 | What | Command |
 |---|---|
-| Django unit and API tests (164) | `docker compose exec web python manage.py test apps.accounts.test_permissions apps.accounts.test_auth apps.shifts.test_rules apps.finance.test_finance apps.finance.test_frontdesk apps.finance.test_b2b_commission apps.compliance.test_westgard apps.clinical.test_bench apps.clinical.test_clinician apps.clinical.test_patient apps.clinical.test_public_sync` |
+| Django unit and API tests (169, add `apps.clinical.test_hardening`) | `docker compose exec web python manage.py test apps.accounts.test_permissions apps.accounts.test_auth apps.shifts.test_rules apps.finance.test_finance apps.finance.test_frontdesk apps.finance.test_b2b_commission apps.compliance.test_westgard apps.clinical.test_bench apps.clinical.test_clinician apps.clinical.test_patient apps.clinical.test_public_sync` |
 | Live lifecycle across all roles (38 checks, cleans up after itself) | `python tests/e2e_lifecycle.py` (needs `pip install requests`) |
 | Browser click-through in Chrome (every role, every workstation tab) | `cd tests/ui; npm install; npm run smoke` |
+| Browser form tests (7 scenarios, create and delete their own data) | `cd tests/ui; npm run forms` |
 | Migrations match models | `docker compose exec web python manage.py makemigrations --check --dry-run` |
 Run one Django test command at a time (shared test database). The older scripts in `tests/` (`run_e2e_verification.py`, `test_screen_specifications_e2e.py`, `test_all_roles_end_to_end.py`, `test_backend_full_flow.py`) do not call the API and prove nothing about behaviour.
 
