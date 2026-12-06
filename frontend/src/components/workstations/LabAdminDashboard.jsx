@@ -14,6 +14,7 @@ import {
 } from '../../services/api';
 
 import ComplianceHub from './ComplianceHub';
+import FinanceOps from './FinanceOps';
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-sky-500';
 const btnCls = 'px-3 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
 const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
@@ -159,7 +160,7 @@ export default function LabAdminDashboard() {
     ['branch_ops', Activity, 'Page 8: Branch Ops'], ['shift_roster', Clock, 'Page 9: Shifts'], ['tech_activity', Users, 'Page 10: Tech Activity'],
     ['reconciliation', Banknote, 'Page 11: Reconciliation'], ['dues', DollarSign, 'Page 12: Dues'], ['commissions', DollarSign, 'Pages 13-14: Commissions & Payouts'],
     ['analytics', BarChart3, 'Page 15: Analytics'], ['phc_msds', ShieldCheck, 'Page 16: PHC'], ['inventory', Package, 'Page 17: Inventory'],
-    ['incidents', AlertTriangle, 'Page 18: Incidents'], ['discount_policy', Percent, 'Discount Policy']
+    ['incidents', AlertTriangle, 'Page 18: Incidents'], ['finance_ops', Banknote, 'Expenses, Refunds and Agents'], ['discount_policy', Percent, 'Discount Policy']
   ];
   const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
   const openInc = incidents.filter((i) => !i.is_resolved).length;
@@ -300,6 +301,7 @@ export default function LabAdminDashboard() {
           <table className="w-full text-left text-xs"><tbody className="divide-y">{phc.checks.map((c) => (<tr key={c.standard}><td className="py-2 px-3 font-bold">{c.standard}</td><td className="py-2 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${STATUS_TONE[c.status]}`}>{c.status}</span></td><td className="py-2 px-3 text-slate-600">{c.detail}</td></tr>))}</tbody></table>
         </div>
       )}
+      {tab === 'finance_ops' && <FinanceOps say={say} />}
       {tab === 'phc_msds' && <ComplianceHub say={say} onChange={() => getPhcReadiness().then((r) => r.success && setPhc(r.data))} />}
 
       {tab === 'inventory' && (
