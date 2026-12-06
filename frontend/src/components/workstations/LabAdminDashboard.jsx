@@ -12,6 +12,7 @@ import {
   getProfiles, updateProfileDiscountPolicy, getStoredAuthUser
 } from '../../services/api';
 
+import ComplianceHub from './ComplianceHub';
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-sky-500';
 const btnCls = 'px-3 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
 const ghostCls = 'px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold';
@@ -297,6 +298,7 @@ export default function LabAdminDashboard() {
           <table className="w-full text-left text-xs"><tbody className="divide-y">{phc.checks.map((c) => (<tr key={c.standard}><td className="py-2 px-3 font-bold">{c.standard}</td><td className="py-2 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${STATUS_TONE[c.status]}`}>{c.status}</span></td><td className="py-2 px-3 text-slate-600">{c.detail}</td></tr>))}</tbody></table>
         </div>
       )}
+      {tab === 'phc_msds' && <ComplianceHub say={say} onChange={() => getPhcReadiness().then((r) => r.success && setPhc(r.data))} />}
 
       {tab === 'inventory' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
