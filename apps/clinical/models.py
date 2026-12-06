@@ -143,3 +143,17 @@ class HomeCollectionRequest(models.Model):
 
     def __str__(self):
         return f"Home visit {self.pk} {self.scheduled_slot:%Y-%m-%d %H:%M} {self.status}"
+
+
+class PatientDocument(models.Model):
+    """Identity card, insurance card or other paper uploaded by the patient or the front desk (idea.md 8.2.5)."""
+    KINDS = [('ID_CARD', 'ID card'), ('INSURANCE', 'Insurance card'), ('OTHER', 'Other')]
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='documents')
+    kind = models.CharField(max_length=20, choices=KINDS, default='ID_CARD')
+    file = models.FileField(upload_to='patient_docs/')
+    original_name = models.CharField(max_length=200)
+    uploaded_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.kind} for {self.patient_id}"
