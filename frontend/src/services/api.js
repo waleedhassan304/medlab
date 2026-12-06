@@ -430,4 +430,22 @@ export const downloadPurchaseOrder = () => download('/inventory/purchase-order/'
 export const getIncidents = () => listOf('/incidents/');
 export const createIncident = (payload) => call('post', '/incidents/', payload);
 export const resolveIncident = (id, payload) => call('post', `/incidents/${id}/resolve/`, payload);
+// ----------------------------------------------------------------------
+// Technician bench (Pages 19 to 27)
+// ----------------------------------------------------------------------
+export const getBenchShift = () => call('get', '/bench/shift/');
+export const clockIn = () => call('post', '/bench/clock-in/');
+export const clockOut = (payload) => call('post', '/bench/clock-out/', payload);
+export const getBenchDashboard = () => call('get', '/bench/dashboard/');
+export const getWorklist = () => call('get', '/bench/worklist/');
+export const lookupSpecimen = (barcode) => call('get', '/specimens/lookup/', undefined, { params: { barcode } });
+export const getSpecimensByStatus = (status) => listOf('/specimens/', { status });
+export const accessionSpecimen = (id, payload) => call('post', `/specimens/${id}/accession/`, payload);
+export const rejectSpecimen = (id, payload) => call('post', `/specimens/${id}/reject/`, payload);
+export const enterResult = (id, value, deltaConfirmed = false) => call('post', `/results/${id}/enter/`, { value, delta_confirmed: deltaConfirmed });
+export const getQcRuns = () => listOf('/qc-runs/');
+export const recordQcRun = (payload) => call('post', '/qc-runs/record/', payload);
+export const saveQcCorrectiveAction = (id, text) => call('post', `/qc-runs/${id}/corrective_action/`, { corrective_action: text });
+export const getCriticalResults = () => call('get', '/results/critical/');
+export const notifyCriticalResult = (id, payload) => call('post', `/results/${id}/notify_critical/`, payload);
 export default apiClient;
