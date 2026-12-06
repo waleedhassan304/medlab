@@ -7,7 +7,8 @@ from core.views import (
     InvoiceViewSet, PaymentViewSet, DoctorCommissionEntryViewSet, ShiftRosterViewSet,
     QualityControlRunViewSet, AdverseIncidentViewSet, HL7IngestionView,
     HealthPingView, SyncBatchView, SystemMaintenanceView, DashboardStatsView,
-    AuthLoginView, AuthLogoutView, AuthMeView
+    AuthLoginView, AuthLogoutView, AuthMeView, ReferenceIntervalViewSet,
+    DoctorCommissionRuleViewSet, AuditLogViewSet, ConsolidatedPnLView, HL7MessagesView
 )
 
 router = DefaultRouter()
@@ -26,6 +27,9 @@ router.register(r'commissions', DoctorCommissionEntryViewSet)
 router.register(r'shifts', ShiftRosterViewSet)
 router.register(r'qc-runs', QualityControlRunViewSet)
 router.register(r'incidents', AdverseIncidentViewSet)
+router.register(r'reference-intervals', ReferenceIntervalViewSet)
+router.register(r'commission-rules', DoctorCommissionRuleViewSet)
+router.register(r'audit-log', AuditLogViewSet)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -33,6 +37,8 @@ urlpatterns = [
     path('api/auth/logout/', AuthLogoutView.as_view(), name='auth-logout'),
     path('api/auth/me/', AuthMeView.as_view(), name='auth-me'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/hl7/messages/', HL7MessagesView.as_view(), name='hl7-messages'),
+    path('api/reports/consolidated-pnl/', ConsolidatedPnLView.as_view(), name='consolidated-pnl'),
     path('api/hl7/ingest/', HL7IngestionView.as_view(), name='hl7-ingest'),
     path('api/v1/health/ping', HealthPingView.as_view(), name='health-ping'),
     path('api/v1/sync/batch', SyncBatchView.as_view(), name='sync-batch'),
