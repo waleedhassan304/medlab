@@ -43,7 +43,7 @@ Phase | Scope | Status
 22 | Front Desk pages 28-37 (no payment gateway, no SMS) | Done (API smoke tested, 13 Django tests; no browser click-through)
 23 | Doctor and Pathologist (38-43, 49-52) | Done (API smoke tested, 20 new Django tests; no browser click-through)
 24 | Patient and Phlebotomist (44-48, 53-54) | Done (API smoke tested, 21 new Django tests; no browser click-through, no real device GPS test)
-25 | Corporate finance, auth/settings, offline, public verify (55, 57-60) | Not started
+25 | Corporate finance, auth/settings, offline, public verify (55, 57-60) | Done (API smoke tested, 47 new Django tests, 164 in total; no browser click-through)
 26 | Seed refresh, full role regression, final handover | Not started
 
 ## How a phase is built
@@ -127,3 +127,11 @@ Risks to review (found, not fixed):
 - The sign-in screen pre-fills the demo password and lists demo users. Remove before any real deployment.
 - Order numbers at the POS use `count()+10001`, which can collide under concurrent requests.
 - Rider position is trusted as sent (range checked only), the browser Geolocation API needs HTTPS on real devices.
+
+### Phase 25 (Corporate finance, auth, offline, public verification)
+Done: see `.kiro/specs/lab-screens-25-finance-auth-system/`. Includes the commission engine fix (rules based, once per order, after release and payment), real offline sync (the old one was a mock that said APPLIED to everything), expiring tokens, lockout, TOTP, password reset by email, account page, maintenance read-only mode, public report verification with tamper detection.
+Tests: run all modules with
+`docker compose exec web python manage.py test apps.accounts.test_permissions apps.accounts.test_auth apps.shifts.test_rules apps.finance.test_finance apps.finance.test_frontdesk apps.finance.test_b2b_commission apps.compliance.test_westgard apps.clinical.test_bench apps.clinical.test_clinician apps.clinical.test_patient apps.clinical.test_public_sync`.
+Closed from Phase 24 risks: commission engine, sign-in demo password leak in the error message, collision-free order numbers are NOT fixed (still `count()+10001` at the POS).
+Open: out-of-scope list in the spec. Throttles and lockout counters use the Redis cache, so flushing Redis clears lockouts. TOTP secrets are protected by the Django SECRET_KEY (rotate the key and users must re-enrol). PASSWORD_RESET_URL and PUBLIC_VERIFY_BASE default to localhost:3000, set them for production. The email backend decides whether reset mails actually leave the server.
+Risky: no browser click-through of any phase 19 to 25 screen. Seeded patients that were billed before phase 25 still show old commission entries created by the 15 percent rule.
