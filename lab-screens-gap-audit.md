@@ -56,15 +56,15 @@ Page | Role | Status | Evidence | Phase
 16 PHC hub | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
 17 Inventory | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
 18 Incidents and CAPA | Lab Admin | Built (phase 20, API-tested, see handoff for omitted sub-features) | see Phase 20 log | done
-19 Shift login and bench | Technician | Gap | `ShiftAttendance` unwired | 21
-20 Active shift dashboard | Technician | Gap | local data | 21
-21 Accessioning | Technician | Gap | `Specimen` endpoint exists, receive action missing | 21
-22 Pending worklist | Technician | Built | `getResults`, `getOrders` | 21
-23 Result entry and delta | Technician | Built | `updateResultValue` | 21
-24 QC monitor | Technician | Gap | `qc-runs` read exists, sign-off dead | 21
-25 Rejection and redraw | Technician | Gap | model fields exist, no action | 21
-26 Shift handover | Technician | Gap | `handover_notes` unwired | 21
-27 Preliminary and critical notify | Technician | Missing | no notification record | 21 (`CriticalNotification`)
+19 Shift login and bench | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+20 Active shift dashboard | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+21 Accessioning | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+22 Pending worklist | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+23 Result entry and delta | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+24 QC monitor | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+25 Rejection and redraw | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+26 Shift handover | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
+27 Preliminary and critical notify | Technician | Built (phase 21, API-tested, omissions in spec) | see Phase 21 log | done
 28 Front desk dashboard | Receptionist | Built | `getDashboardStats` | 22
 29 Registration and OCR | Receptionist | Built | `createPatient` (OCR not checked) | 22
 30 Returning patient | Receptionist | Built | `getPatients` | 22
@@ -99,7 +99,7 @@ Page | Role | Status | Evidence | Phase
 59 Offline and maintenance | Universal | Gap | 3 dead buttons, sync API exists | 25
 60 Public QR verify | Public | Missing | no verify endpoint found in `core/urls.py` | 25 (`report_hash`)
 
-Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). (static judgement, not click-tested).
+Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
 
 ## Planned schema (confirmed against audit)
 All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
