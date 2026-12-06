@@ -92,14 +92,14 @@ Page | Role | Status | Evidence | Phase
 52 Critical management | Pathologist | Built (phase 23, API-tested, omissions in spec) | see Phase 23 log | done
 53 Phlebotomist dashboard | Phlebotomist | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
 54 Bedside scan | Phlebotomist | Built (phase 24, API-tested, omissions in spec) | see Phase 24 log | done
-55 B2B billing | Finance | Missing | no client model, 2 dead buttons | 25 (`CorporateClient`)
+55 B2B billing | Finance | Built (phase 25, API-tested; biometric, kiosk PIN and SMS out of scope) | see Phase 25 log | done
 56 Consolidated P and L | Super Admin | Built (phase 19, API-tested) | see Phase 19 log | done
-57 Auth, MFA, biometric | Universal | Gap | `loginUser` only, MFA local | 25
-58 Settings | Universal | Missing | no save | 25 (`User.preferences`)
-59 Offline and maintenance | Universal | Gap | 3 dead buttons, sync API exists | 25
-60 Public QR verify | Public | Missing | no verify endpoint found in `core/urls.py` | 25 (`report_hash`)
+57 Auth, MFA, biometric | Universal | Built (phase 25, API-tested; biometric, kiosk PIN and SMS out of scope) | see Phase 25 log | done
+58 Settings | Universal | Built (phase 25, API-tested; biometric, kiosk PIN and SMS out of scope) | see Phase 25 log | done
+59 Offline and maintenance | Universal | Built (phase 25, API-tested; biometric, kiosk PIN and SMS out of scope) | see Phase 25 log | done
+60 Public QR verify | Public | Built (phase 25, API-tested; biometric, kiosk PIN and SMS out of scope) | see Phase 25 log | done
 
-Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 24: pages 44 to 48, 53 and 54 built. After Phase 23: pages 38 to 43 and 49 to 52 built. After Phase 22: pages 28 and 33 to 37 built under the no gateway and no SMS rule. After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
+Totals at Phase 18: Built 16, Gap 33, Missing 11. After Phase 19: pages 1 to 7 and 56 are Built. After Phase 20: pages 8 to 18 are Built with the omissions listed in the handoff (none browser-verified). After Phase 25: pages 55 and 57 to 60 built. After Phase 24: pages 44 to 48, 53 and 54 built. After Phase 23: pages 38 to 43 and 49 to 52 built. After Phase 22: pages 28 and 33 to 37 built under the no gateway and no SMS rule. After Phase 21: pages 19 to 27 are Built with omissions listed in the Phase 21 spec. (static judgement, not click-tested).
 
 ## Planned schema (confirmed against audit)
 All ten items in `docs/DB_SCHEMA.md` section 2 stay. None dropped. Pages 12, 15, 48, 56 stay query-only, no new tables.
