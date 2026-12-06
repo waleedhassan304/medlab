@@ -104,9 +104,30 @@ class Specimen(models.Model):
     status = models.CharField(max_length=30, choices=SpecimenStatus.choices, default=SpecimenStatus.PENDING_DRAW)
     rejection_reason = models.CharField(max_length=250, blank=True, null=True)
     rejection_code = models.CharField(max_length=50, blank=True, null=True)
+    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='aliquots')
+    storage_location = models.CharField(max_length=60, blank=True, default='')
+    stored_at = models.DateTimeField(null=True, blank=True)
+    retain_until = models.DateField(null=True, blank=True)
+    disposed_at = models.DateTimeField(null=True, blank=True)
+    disposed_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='disposed_specimens')
     
     def __str__(self):
         return f"{self.barcode} ({self.tube_type})"
+
+class SpecimenEvent(models.Model):
+    """One row per hand-over of a tube: chain of custody (idea.md 3.1)."""
+    EVENTS = [('COLLECTED', 'Collected'), ('RECEIVED', 'Received at bench'), ('REJECTED', 'Rejected'), ('ALIQUOTED', 'Aliquoted'),
+              ('STORED', 'Stored'), ('DISPOSED', 'Disposed')]
+    specimen = models.ForeignKey(Specimen, on_delete=models.CASCADE, related_name='events')
+    event = models.CharField(max_length=20, choices=EVENTS)
+    actor = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True)
+    location = models.CharField(max_length=60, blank=True, default='')
+    note = models.CharField(max_length=250, blank=True, default='')
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['at', 'id']
+
 
 class Result(models.Model):
     specimen = models.ForeignKey(Specimen, on_delete=models.CASCADE, related_name='results')
