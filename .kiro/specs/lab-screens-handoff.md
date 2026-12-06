@@ -14,3 +14,7 @@ Shift-based assignment and automatic handover (see lab-screens-31-shift-assignme
 ## Phase 32
 
 Navigation redesign. Top-right account menu (AccountMenu.jsx): workstation switch for roles with more than one, Account & Security, QR verify, system status and offline buffer, Sign Out. Left panel (SideNav.jsx) shows only the open workstation's sections; each workstation registers its tabs with useSideNav and hides its own tab bar. Front desk nests Desk Operations sub-pages under that item. tests/ui click_through.mjs and forms.mjs now go through the menu.
+
+## Phase 33
+
+Finance operations done (see lab-screens-33-finance-ops). Remaining: inventory vendors, specimen chain of custody and aliquots, FHIR read endpoints, custom roles, signed webhooks, compliance extras (temperature sensors, training, credential uploads).
