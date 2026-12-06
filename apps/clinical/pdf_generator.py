@@ -153,15 +153,21 @@ class DiagnosticReportPDFGenerator:
                 ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
             ]))
             elements.append(results_table)
+            if getattr(order, 'narrative_report', ''):
+                elements.append(Spacer(1, 10))
+                elements.append(Paragraph("<b>Pathologist Comment:</b><br/>" + order.narrative_report.replace('&', '&amp;').replace('<', '&lt;').replace('\n', '<br/>'), header_label))
             elements.append(Spacer(1, 20))
+            signer = next((r.verified_by for s in order.specimens.all() for r in s.results.all() if r.verified_by_id), None)
+            if signer:
+                signer_lines = f"{signer.get_full_name() or signer.username}<br/>Consultant Pathologist ({signer.council_registration_number or 'registration not on file'})"
+            else:
+                signer_lines = "Awaiting pathologist signature"
 
             # 4. Footer with QR Code & Pathologist Signature
             qr_flowable = Image(qr_io, width=64, height=64)
             sig_text = Paragraph(
-                "<b>Digitally Verified By:</b><br/>"
-                "Dr. Shireen Akram, MBBS, M.Phil, FRCPath (UK)<br/>"
-                "Consultant Clinical Pathologist (PMDC # 12890-P)<br/>"
-                "<i>Cryptographically signed via PKI Certificate</i>",
+                f"<b>Verified By:</b><br/>{signer_lines}<br/>"
+                "<i>Electronically signed in MedLab LIMS</i>",
                 header_label
             )
             auth_notice = Paragraph(
