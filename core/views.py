@@ -28,6 +28,9 @@ from apps.catalog.models import ReferenceInterval
 from apps.finance.models import DoctorCommissionRule
 from apps.compliance.models import AuditLog
 from rest_framework.exceptions import ValidationError
+from apps.clinical import result_rules
+from apps.compliance import westgard
+from apps.compliance.models import CriticalNotification
 from apps.shifts.rules import validate_shift
 from apps.finance.models import Payment as _Payment
 from apps.clinical.tasks import generate_patient_report_pdf, calculate_doctor_commission_task
@@ -680,8 +683,66 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', *BENCH, 'PATHOLOGIST', 'PHLEBOTOMIST']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']
-    action_roles = {'confirm_collection': ['SUPER_ADMIN', 'LAB_ADMIN', 'PHLEBOTOMIST']}
+    action_roles = {'confirm_collection': ['SUPER_ADMIN', 'LAB_ADMIN', 'PHLEBOTOMIST'],
+                    'accession': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH],
+                    'reject': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']}
     branch_field = 'order__branch'
+    def get_queryset(self):
+        qs = super().get_queryset()
+        st = self.request.query_params.get('status')
+        return qs.filter(status=st) if st else qs
+
+    REJECT_CODES = ('HEMOLYZED', 'CLOTTED', 'INSUFFICIENT', 'WRONG_TUBE', 'LEAKING', 'UNLABELLED', 'STABILITY_EXCEEDED', 'OTHER')
+    STABILITY_HOURS = 24  # shortcut: one limit for all tubes, upgrade to per-analyte stability limits
+
+    @action(detail=False, methods=['get'])
+    def lookup(self, request):
+        sp = self.get_queryset().filter(barcode=request.query_params.get('barcode', '').strip()).first()
+        if not sp:
+            return Response({"error": "No specimen with that barcode in your branch."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(SpecimenSerializer(sp).data)
+
+    @action(detail=True, methods=['post'])
+    def accession(self, request, pk=None):
+        """Page 21: receive a collected tube at the bench after a condition check."""
+        sp = self.get_object()
+        if sp.status != SpecimenStatus.COLLECTED:
+            return Response({"error": f"Specimen is {sp.status}, only collected tubes can be accessioned."}, status=status.HTTP_409_CONFLICT)
+        if request.data.get('condition', 'ACCEPTABLE') != 'ACCEPTABLE':
+            return Response({"error": "Tube condition is not acceptable. Reject the specimen instead."}, status=status.HTTP_400_BAD_REQUEST)
+        if sp.collected_at and (timezone.now() - sp.collected_at).total_seconds() > self.STABILITY_HOURS * 3600 and not request.data.get('stability_override'):
+            return Response({"error": f"Specimen older than {self.STABILITY_HOURS} h. Reject, or accession with stability_override and a pathologist reason.", "code": "SPECIMEN_EXPIRED_STABILITY"}, status=status.HTTP_409_CONFLICT)
+        sp.status = SpecimenStatus.RECEIVED_BENCH
+        sp.received_at_bench = timezone.now()
+        sp.technician_receiver = request.user
+        sp.save(update_fields=['status', 'received_at_bench', 'technician_receiver'])
+        if sp.order.status in (OrderStatus.ORDERED, OrderStatus.COLLECTED):
+            sp.order.status = OrderStatus.IN_PROCESS
+            sp.order.save(update_fields=['status'])
+        log_action(request, 'specimen.accession', sp, {'barcode': sp.barcode})
+        return Response({"status": "SUCCESS", "barcode": sp.barcode})
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        """Pages 25 and 54: reject a tube and open a redraw (a new pending specimen on the same order)."""
+        sp = self.get_object()
+        code = request.data.get('reason_code')
+        if code not in self.REJECT_CODES:
+            return Response({"error": f"reason_code must be one of {', '.join(self.REJECT_CODES)}."}, status=status.HTTP_400_BAD_REQUEST)
+        if sp.status not in (SpecimenStatus.COLLECTED, SpecimenStatus.RECEIVED_BENCH):
+            return Response({"error": f"Specimen is {sp.status} and cannot be rejected."}, status=status.HTTP_409_CONFLICT)
+        with transaction.atomic():
+            sp.status = SpecimenStatus.REJECTED
+            sp.rejection_code = code
+            sp.rejection_reason = str(request.data.get('notes', ''))[:250] or code.replace('_', ' ').title()
+            sp.save(update_fields=['status', 'rejection_code', 'rejection_reason'])
+            redraw = None
+            if request.data.get('redraw', True):
+                n = Specimen.objects.filter(order=sp.order, barcode__startswith=f"{sp.barcode.split('-R')[0]}-R").count() + 1
+                redraw = Specimen.objects.create(barcode=f"{sp.barcode.split('-R')[0]}-R{n}", order=sp.order, tube_type=sp.tube_type,
+                                                 department=sp.department, status=SpecimenStatus.PENDING_DRAW)
+            log_action(request, 'specimen.reject', sp, {'code': code, 'redraw': redraw.barcode if redraw else None})
+        return Response({"status": "SUCCESS", "rejected": sp.barcode, "redraw_barcode": redraw.barcode if redraw else None})
 
     @action(detail=True, methods=['post'])
     def confirm_collection(self, request, pk=None):
@@ -701,7 +762,62 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', *BENCH, 'PATHOLOGIST', 'REFERRING_DOCTOR', 'PATIENT']
     write_roles = ['SUPER_ADMIN', *BENCH, 'PATHOLOGIST']
+    action_roles = {'enter': ['SUPER_ADMIN', *BENCH], 'notify_critical': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'],
+                    'critical': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST']}
     branch_field = 'specimen__order__branch'
+
+    @action(detail=True, methods=['post'])
+    def enter(self, request, pk=None):
+        """Page 23: store a value with reference range, critical and delta flags."""
+        res = self.get_object()
+        if res.verified_at:
+            return Response({"error": "Result is already verified. Amend through the pathologist."}, status=status.HTTP_409_CONFLICT)
+        if res.specimen.status != SpecimenStatus.RECEIVED_BENCH:
+            return Response({"error": "Specimen must be accessioned at the bench first."}, status=status.HTTP_409_CONFLICT)
+        text = str(request.data.get('value', '')).strip()
+        if not text:
+            return Response({"error": "value is required."}, status=status.HTTP_400_BAD_REQUEST)
+        num = result_rules.parse_number(text)
+        fields = {'measured_value': text[:100], 'technician': request.user, 'unit': res.unit or res.analyte.unit}
+        delta = None
+        if num is not None:
+            delta = result_rules.delta_against_previous(res, num)
+            if delta and delta['failed'] and not request.data.get('delta_confirmed'):
+                return Response({"error": "Delta check failed. Confirm sample identity or rerun.", "code": "DELTA_FAILED", "delta": delta}, status=status.HTTP_409_CONFLICT)
+            fields.update(result_rules.classify(res, num))
+            fields.update(numeric_value=num, delta_flag=bool(delta and delta['failed']), delta_previous_value=delta['previous'] if delta else None)
+        else:
+            fields.update(numeric_value=None, is_abnormal=False, is_critical_high=False, is_critical_low=False, delta_flag=False)
+        for k, v in fields.items():
+            setattr(res, k, v)
+        res.save()
+        log_action(request, 'result.enter', res, {'critical': res.is_critical_high or res.is_critical_low, 'delta_failed': res.delta_flag})
+        return Response({**ResultSerializer(res).data, "delta": delta})
+
+    @action(detail=False, methods=['get'])
+    def critical(self, request):
+        """Page 27: critical results with no notification yet."""
+        qs = self.get_queryset().filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True)
+        return Response(ResultSerializer(qs[:100], many=True).data)
+
+    @action(detail=True, methods=['post'])
+    def notify_critical(self, request, pk=None):
+        res = self.get_object()
+        if not (res.is_critical_high or res.is_critical_low):
+            return Response({"error": "This result is not critical."}, status=status.HTTP_400_BAD_REQUEST)
+        method = request.data.get('method', 'PHONE')
+        if method not in ('PHONE', 'EMAIL', 'IN_PERSON'):
+            return Response({"error": "Unknown method."}, status=status.HTTP_400_BAD_REQUEST)
+        recipient = str(request.data.get('recipient_name', '')).strip()
+        doctor = res.specimen.order.referring_doctor
+        if not recipient and not doctor:
+            return Response({"error": "recipient_name is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if method in ('PHONE', 'IN_PERSON') and not request.data.get('read_back_confirmed'):
+            return Response({"error": "Read-back confirmation is required for phone and in-person notification."}, status=status.HTTP_400_BAD_REQUEST)
+        n = CriticalNotification.objects.create(result=res, notified_user=doctor, recipient_name=recipient or doctor.get_full_name() or doctor.username,
+                                                notified_by=request.user, method=method, read_back_confirmed=bool(request.data.get('read_back_confirmed')))
+        log_action(request, 'result.critical_notified', res, {'method': method})
+        return Response({"status": "SUCCESS", "notification_id": n.id}, status=status.HTTP_201_CREATED)
     doctor_field = 'specimen__order__referring_doctor'
     patient_field = 'specimen__order__patient__user_account'
 
@@ -846,6 +962,46 @@ class QualityControlRunViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
+    action_roles = {'record': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH], 'corrective_action': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]}
+
+    @action(detail=False, methods=['post'])
+    def record(self, request):
+        """Page 24: evaluate a control result with Westgard rules and store it."""
+        d = request.data
+        analyte = Analyte.objects.filter(pk=d.get('analyte')).first()
+        if not analyte:
+            return Response({"error": "analyte is required."}, status=status.HTTP_400_BAD_REQUEST)
+        level = d.get('control_level', 'Level 2 (Normal/Target)')
+        prev = list(QualityControlRun.objects.filter(analyte=analyte, control_level=level).order_by('-created_at', '-id')[:10])
+        if prev and not prev[0].is_in_control and not prev[0].corrective_action:
+            return Response({"error": "The last run was rejected. Record the corrective action before the next run.", "code": "QC_LOCK"}, status=status.HTTP_409_CONFLICT)
+        try:
+            value = Decimal(str(d.get('measured_value')))
+            mean = Decimal(str(d.get('target_mean', prev[0].target_mean if prev else None)))
+            sd = Decimal(str(d.get('standard_deviation', prev[0].standard_deviation if prev else None)))
+            z = westgard.z_score(value, mean, sd)
+        except Exception:
+            return Response({"error": "measured_value is required, plus target_mean and standard_deviation for the first run of a level."}, status=status.HTTP_400_BAD_REQUEST)
+        verdict, text = westgard.evaluate(z, [r.z_score for r in prev])
+        run = QualityControlRun.objects.create(
+            analyte=analyte, control_lot_number=d.get('control_lot_number', 'PC-9912'), control_level=level, target_mean=mean,
+            standard_deviation=sd, measured_value=value, z_score=z, westgard_rule_evaluation=text,
+            is_in_control=verdict != westgard.REJECT, technician=request.user)
+        log_action(request, 'qc.record', run, {'verdict': verdict, 'z': str(z)})
+        return Response({**QualityControlRunSerializer(run).data, "verdict": verdict}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def corrective_action(self, request, pk=None):
+        run = self.get_object()
+        text = str(request.data.get('corrective_action', '')).strip()
+        if run.is_in_control:
+            return Response({"error": "This run was not rejected."}, status=status.HTTP_400_BAD_REQUEST)
+        if len(text) < 5:
+            return Response({"error": "Describe the corrective action (reason category and action taken)."}, status=status.HTTP_400_BAD_REQUEST)
+        run.corrective_action = text[:500]
+        run.save(update_fields=['corrective_action'])
+        log_action(request, 'qc.corrective_action', run)
+        return Response({"status": "SUCCESS"})
 
 class AdverseIncidentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = AdverseIncident.objects.all().order_by('-created_at')
