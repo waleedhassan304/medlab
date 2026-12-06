@@ -5,7 +5,8 @@ from apps.catalog.models import Department, Profile, Analyte, ReferenceInterval
 from apps.clinical.models import Patient, DiagnosticOrder, Specimen, Result
 from apps.finance.models import Invoice, Payment, DoctorCommissionRule, DoctorCommissionEntry
 from apps.shifts.models import ShiftRoster, ShiftAttendance
-from apps.compliance.models import QualityControlRun, AdverseIncident, AuditLog
+from apps.compliance.models import QualityControlRun, AdverseIncident, AuditLog, InventoryItem
+from apps.finance.models import DailyCashClose, PayoutBatch
 from django.utils import timezone
 
 User = get_user_model()
@@ -158,3 +159,37 @@ class AuditLogSerializer(serializers.ModelSerializer):
         model = AuditLog
         fields = ['id', 'created_at', 'actor', 'actor_username', 'actor_role', 'action', 'entity_type', 'entity_id', 'detail', 'branch']
         read_only_fields = fields
+
+
+class DailyCashCloseSerializer(serializers.ModelSerializer):
+    branch_code = serializers.CharField(source='branch.code', read_only=True)
+    closed_by_name = serializers.CharField(source='closed_by.username', read_only=True, default='')
+
+    class Meta:
+        model = DailyCashClose
+        fields = ['id', 'branch', 'branch_code', 'business_date', 'expected_amount', 'counted_amount', 'variance', 'notes', 'closed_by_name', 'closed_at']
+        read_only_fields = fields
+
+
+class PayoutBatchSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PayoutBatch
+        fields = ['id', 'reference', 'total_amount', 'entry_count', 'created_at']
+        read_only_fields = fields
+
+
+class InventoryItemSerializer(serializers.ModelSerializer):
+    low_stock = serializers.SerializerMethodField()
+    days_to_expiry = serializers.SerializerMethodField()
+
+    class Meta:
+        model = InventoryItem
+        fields = ['id', 'branch', 'name', 'sku', 'lot_number', 'unit', 'quantity', 'reorder_level', 'expiry_date',
+                  'requires_cold_chain', 'low_stock', 'days_to_expiry']
+        read_only_fields = ['id', 'branch']
+
+    def get_low_stock(self, obj):
+        return obj.quantity <= obj.reorder_level
+
+    def get_days_to_expiry(self, obj):
+        return (obj.expiry_date - timezone.localdate()).days if obj.expiry_date else None
