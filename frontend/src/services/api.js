@@ -20,6 +20,8 @@ apiClient.interceptors.request.use((config) => {
   const stored = getStoredAuthUser();
   if (stored && stored.token) {
     config.headers.Authorization = `Token ${stored.token}`;
+    const br = localStorage.getItem('medlab_active_branch');
+    if (br && stored.role === 'SUPER_ADMIN' && (config.method || 'get') === 'get' && !(config.params && config.params.branch)) config.params = { ...config.params, branch: br };
   }
   return config;
 });
@@ -450,7 +452,8 @@ export const lookupSpecimen = (barcode) => call('get', '/specimens/lookup/', und
 export const getSpecimensByStatus = (status) => listOf('/specimens/', { status });
 export const accessionSpecimen = (id, payload) => call('post', `/specimens/${id}/accession/`, payload);
 export const rejectSpecimen = (id, payload) => call('post', `/specimens/${id}/reject/`, payload);
-export const enterResult = (id, value, deltaConfirmed = false) => call('post', `/results/${id}/enter/`, { value, delta_confirmed: deltaConfirmed });
+export const enterResult = (id, value, deltaConfirmed = false, reason = '') => call('post', `/results/${id}/enter/`, { value, delta_confirmed: deltaConfirmed, reason });
+export const getQcSeries = (analyte, level) => call('get', '/qc-runs/series/', undefined, { params: { analyte, level } });
 export const getQcRuns = () => listOf('/qc-runs/');
 export const recordQcRun = (payload) => call('post', '/qc-runs/record/', payload);
 export const saveQcCorrectiveAction = (id, text) => call('post', `/qc-runs/${id}/corrective_action/`, { corrective_action: text });
@@ -540,4 +543,8 @@ export const generateB2bInvoice = (client, period) => call('post', '/b2b/invoice
 export const downloadB2bInvoicePdf = (client, period) => download('/b2b/invoices/generate/', `corporate-invoice-${period}.pdf`, { client, period });
 export const downloadB2bClaims = (client, period) => download('/b2b/claims/export/', 'claims.csv', { client, period });
 export const recordB2bPayment = (client, amount, reference) => call('post', '/b2b/payments/', { client, amount, reference });
+export const getPatientInvoices = () => call('get', '/patient/invoices/');
+export const getPatientDocuments = (patient) => call('get', '/patient-documents/', undefined, { params: patient ? { patient } : {} });
+export const uploadPatientDocument = (file, kind, patient) => { const fd = new FormData(); fd.append('file', file); fd.append('kind', kind); if (patient) fd.append('patient', patient); return call('post', '/patient-documents/', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); };
+export const downloadPatientDocument = (id, name) => download(`/patient-documents/${id}/file/`, name);
 export default apiClient;
