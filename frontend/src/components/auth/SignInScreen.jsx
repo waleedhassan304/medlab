@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { 
   Lock, User, KeyRound, ShieldCheck, AlertCircle, ArrowRight, 
   Building2, CheckCircle2, Stethoscope, Activity, Users, DollarSign, MapPin
 } from 'lucide-react';
 import { loginUser } from '../../services/api';
+import PatientRegisterForm from './PatientRegisterForm';
 
 const QUICK_ROLES = [
   { username: 'admin', label: 'Super Admin', role: 'SUPER_ADMIN', icon: Building2, color: 'text-amber-500' },
@@ -14,6 +15,7 @@ const QUICK_ROLES = [
   { username: 'phlebotomist', label: 'Phlebotomist', role: 'PHLEBOTOMIST', icon: MapPin, color: 'text-orange-500' },
   { username: 'finance', label: 'Corp Finance', role: 'FINANCE', icon: DollarSign, color: 'text-teal-500' },
   { username: 'drasif', label: 'Referring Doctor', role: 'REFERRING_DOCTOR', icon: Stethoscope, color: 'text-blue-500' },
+  { username: 'patient', label: 'Patient', role: 'PATIENT', icon: User, color: 'text-teal-300' },
 ];
 
 export default function SignInScreen({ onLoginSuccess }) {
@@ -21,6 +23,7 @@ export default function SignInScreen({ onLoginSuccess }) {
   const [password, setPassword] = useState('MedLab2026!');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [showRegister, setShowRegister] = useState(false);
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
@@ -132,6 +135,10 @@ export default function SignInScreen({ onLoginSuccess }) {
             </button>
           </form>
 
+          <div className="pt-2 text-center">
+            <button type="button" onClick={() => setShowRegister(!showRegister)} className="text-xs text-teal-300 underline">New patient? Create an account</button>
+            {showRegister && <PatientRegisterForm onDone={(u) => { setUsername(u); setPassword(''); setShowRegister(false); setError(null); }} />}
+          </div>
           {/* Quick Demo Role Selector */}
           <div className="pt-4 border-t border-slate-700/60">
             <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-2.5 text-center">
