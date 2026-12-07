@@ -576,4 +576,6 @@ export const aliquotSpecimen = (id, count) => call('post', `/specimens/${id}/ali
 export const storeSpecimen = (id, location, retention_days) => call('post', `/specimens/${id}/store/`, { location, retention_days });
 export const disposeSpecimen = (id, reason) => call('post', `/specimens/${id}/dispose/`, { reason });
 export const getStorage = () => call('get', '/specimens/storage/');
+export const getTestProfit = (params) => call('get', '/reports/test-profit/', undefined, { params });
+export const getTestProfitOrders = (id, params) => call('get', `/reports/test-profit/${id}/`, undefined, { params });
 export default apiClient;
