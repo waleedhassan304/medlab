@@ -13,6 +13,8 @@ import {
 } from '../../services/api';
 
 // A ceiling of 0 means no discount, so only a missing value falls back to 20.
+// shortcut: card and split payments are switched off for now, set to true to bring the card field back.
+const SHOW_CARD = false;
 const maxOf = (v) => { const n = parseFloat(v); return Number.isNaN(n) ? 20 : n; };
 
 export default function FrontDeskWorkstation() {
@@ -135,7 +137,7 @@ export default function FrontDeskWorkstation() {
 
   // POS Billing & Split Payment
   const [cashPaid, setCashPaid] = useState('2000');
-  const [cardPaid, setCardPaid] = useState('1750');
+  const [cardPaid, setCardPaid] = useState('0');
   const [discountPercent, setDiscountPercent] = useState('0');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
@@ -1046,10 +1048,7 @@ export default function FrontDeskWorkstation() {
             {/* POS Checkout Box */}
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-sm font-bold text-slate-900">POS Billing & Split Tender</h2>
-                <span className="text-[10px] font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded">
-                  FBR POS ACTIVE
-                </span>
+                <h2 className="text-sm font-bold text-slate-900">{SHOW_CARD ? 'POS Billing & Split Tender' : 'Billing & Payment'}</h2>
               </div>
 
               {/* Price Breakdown */}
@@ -1096,7 +1095,7 @@ export default function FrontDeskWorkstation() {
               {/* Payment Split Inputs */}
               <div className="pt-3 border-t border-slate-100 space-y-3">
                 <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                  Split Tender Payment
+                  {SHOW_CARD ? 'Split Tender Payment' : 'Payment'}
                 </div>
 
                 <div>
@@ -1111,7 +1110,7 @@ export default function FrontDeskWorkstation() {
                   />
                 </div>
 
-                <div>
+                {SHOW_CARD && (<div>
                   <div className="flex justify-between text-xs text-slate-600 mb-1">
                     <span className="flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5 text-sky-600" /> Card / Digital POS:</span>
                   </div>
@@ -1121,7 +1120,7 @@ export default function FrontDeskWorkstation() {
                     onChange={(e) => setCardPaid(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold"
                   />
-                </div>
+                </div>)}
 
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between font-bold">
                   <span>Balance / Dues:</span>
