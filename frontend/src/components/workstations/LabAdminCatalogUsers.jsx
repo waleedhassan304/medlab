@@ -49,7 +49,7 @@ export function LabCatalog({ say }) {
   const [profiles, setProfiles] = useState([]);
   const [depts, setDepts] = useState([]);
   const [analytes, setAnalytes] = useState([]);
-  const empty = { code: '', name: '', department: '', standard_price: '', max_discount_percentage: '', specimen_type: 'EDTA Whole Blood' };
+  const empty = { code: '', name: '', department: '', standard_price: '', cost_price: '', max_discount_percentage: '', specimen_type: 'EDTA Whole Blood' };
   const [f, setF] = useState(empty);
   const [edit, setEdit] = useState({});
   const [a, setA] = useState({ code: '', name: '', unit: '', department: '', profile: '' });
@@ -63,6 +63,7 @@ export function LabCatalog({ say }) {
   const save = async (p) => {
     const v = edit[p.id] || {};
     if (v.price !== undefined && v.price !== '') { const r = await updateProfile(p.id, { standard_price: v.price }); if (!r.success) { say(false, r.error); return; } }
+    if (v.cost !== undefined && v.cost !== '') { const r = await updateProfile(p.id, { cost_price: v.cost }); if (!r.success) { say(false, r.error); return; } }
     if (v.max !== undefined && v.max !== '') { const r = await updateProfileDiscountPolicy(p.id, v.max); if (!r.success) { say(false, r.error); return; } }
     say(true, `${p.name} updated.`); setEdit({ ...edit, [p.id]: {} }); load();
   };
@@ -79,14 +80,15 @@ export function LabCatalog({ say }) {
           <Field label="Department"><select required className={inputCls} value={f.department} onChange={set('department')}><option value="">Select</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
           <Field label="Tube"><input className={inputCls} value={f.specimen_type} onChange={set('specimen_type')} /></Field>
           <Field label="Price (PKR)"><input required type="number" min="0" step="0.01" className={inputCls} value={f.standard_price} onChange={set('standard_price')} /></Field>
+          <Field label="Cost to us (PKR)"><input required type="number" min="0" step="0.01" className={inputCls} value={f.cost_price} onChange={set('cost_price')} /></Field>
           <Field label="Maximum discount (%), required"><input required type="number" min="0" max="100" step="0.01" className={inputCls} value={f.max_discount_percentage} onChange={set('max_discount_percentage')} /></Field>
           <button className={btnCls}>Add test</button>
         </form>
         <p className="text-xs text-slate-500">The maximum discount is shown to the front desk next to the test. The server rejects any order above it, so it cannot be bypassed. Use 0 for no discount.</p></div>
       <div className={box}><h3 className="font-bold text-base">Tests, prices and discount limits</h3>
-        <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b font-semibold"><tr><th className="py-2 px-3">Test</th><th className="py-2 px-3">Price</th><th className="py-2 px-3">Max discount %</th><th className="py-2 px-3">Change</th></tr></thead>
-          <tbody className="divide-y">{profiles.map((p) => { const v = edit[p.id] || {}; return (<tr key={p.id}><td className="py-2 px-3 font-bold">{p.name} <span className="font-mono text-slate-400">{p.code}</span></td><td className="py-2 px-3">{money(p.standard_price)}</td><td className="py-2 px-3">{p.max_discount_percentage}%</td>
-            <td className="py-2 px-3 flex gap-2 items-center"><input aria-label={`New price for ${p.name}`} type="number" min="0" placeholder="price" className={inputCls + ' w-24'} value={v.price ?? ''} onChange={(e) => ed(p.id, 'price', e.target.value)} /><input aria-label={`New max discount for ${p.name}`} type="number" min="0" max="100" placeholder="max %" className={inputCls + ' w-20'} value={v.max ?? ''} onChange={(e) => ed(p.id, 'max', e.target.value)} /><button className={btnCls} disabled={!v.price && !v.max} onClick={() => save(p)}>Save</button></td></tr>); })}</tbody></table></div>
+        <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b font-semibold"><tr><th className="py-2 px-3">Test</th><th className="py-2 px-3">Price</th><th className="py-2 px-3">Cost</th><th className="py-2 px-3">Profit per test</th><th className="py-2 px-3">Max discount %</th><th className="py-2 px-3">Change</th></tr></thead>
+          <tbody className="divide-y">{profiles.map((p) => { const v = edit[p.id] || {}; return (<tr key={p.id}><td className="py-2 px-3 font-bold">{p.name} <span className="font-mono text-slate-400">{p.code}</span></td><td className="py-2 px-3">{money(p.standard_price)}</td><td className="py-2 px-3">{Number(p.cost_price) > 0 ? money(p.cost_price) : <b className="text-amber-700">not set</b>}</td><td className="py-2 px-3">{Number(p.cost_price) > 0 ? money(p.standard_price - p.cost_price) : '-'}</td><td className="py-2 px-3">{p.max_discount_percentage}%</td>
+            <td className="py-2 px-3 flex gap-2 items-center"><input aria-label={`New price for ${p.name}`} type="number" min="0" placeholder="price" className={inputCls + ' w-24'} value={v.price ?? ''} onChange={(e) => ed(p.id, 'price', e.target.value)} /><input aria-label={`New cost for ${p.name}`} type="number" min="0" placeholder="cost" className={inputCls + ' w-24'} value={v.cost ?? ''} onChange={(e) => ed(p.id, 'cost', e.target.value)} /><input aria-label={`New max discount for ${p.name}`} type="number" min="0" max="100" placeholder="max %" className={inputCls + ' w-20'} value={v.max ?? ''} onChange={(e) => ed(p.id, 'max', e.target.value)} /><button className={btnCls} disabled={!v.price && !v.max && !v.cost} onClick={() => save(p)}>Save</button></td></tr>); })}</tbody></table></div>
       <div className={box}><h3 className="font-bold text-base">Add a result parameter to a test</h3>
         <form onSubmit={addAnalyte} className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
           <Field label="Code"><input required className={inputCls} value={a.code} onChange={seta('code')} /></Field>
