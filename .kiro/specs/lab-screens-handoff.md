@@ -26,3 +26,7 @@ Specimen custody, aliquots, storage and disposal done. Remaining: inventory vend
 ## Phase 35
 
 Lab Admin can create users (any role except Super Admin, always in their own branch) and add tests, prices and result parameters. A new test must carry its maximum discount (0 to 100). Server now enforces: price from the catalogue, per-test ceiling (including 0 = no discount), amount ceiling, and a combined ceiling for bill-level discounts. Front desk shows the ceiling and caps the extra discount. Known limit: the catalogue is global, so a Lab Admin price change applies to every branch.
+
+## Phase 36
+
+Cost price per test and a profit overview. Lab Admin tabs reduced to Overview (branch KPIs plus profit by test with drill-down), Shifts, Tech Activity, Money (Dues, Commissions and payouts, Cash reconciliation, Expenses/refunds/agents), PHC Compliance, Inventory, Incidents, Staff Users, Tests and Prices. The old Analytics and Discount Policy tab bodies are unreachable and can be deleted. Refunds are not deducted from profit.
