@@ -12,6 +12,9 @@ import {
   createOrderWithBilling, getPatientHistory, getAgents 
 } from '../../services/api';
 
+// A ceiling of 0 means no discount, so only a missing value falls back to 20.
+const maxOf = (v) => { const n = parseFloat(v); return Number.isNaN(n) ? 20 : n; };
+
 export default function FrontDeskWorkstation() {
   const [activeTab, setActiveTab] = useState('pos'); // 'pos' or 'register' or 'history' or 'queue'
   const [agents, setAgents] = useState([]);
@@ -262,7 +265,7 @@ export default function FrontDeskWorkstation() {
   // Per-Test Discount Handler with Ceilings
   const handleItemDiscountChange = (index, value) => {
     const test = selectedTests[index];
-    const maxLimit = parseFloat(test.max_discount_percentage) || 20;
+    const maxLimit = maxOf(test.max_discount_percentage);
     let numericVal = parseFloat(value);
     if (isNaN(numericVal) || numericVal < 0) numericVal = 0;
 
@@ -297,7 +300,7 @@ export default function FrontDeskWorkstation() {
         name: profile.name,
         price: price,
         sample: profile.specimen_type || 'Blood',
-        max_discount_percentage: parseFloat(profile.max_discount_percentage) || 20,
+        max_discount_percentage: maxOf(profile.max_discount_percentage),
         discount_percent: 0,
         discount_amount: 0,
         net_price: price
@@ -321,7 +324,7 @@ export default function FrontDeskWorkstation() {
         name: profile.name,
         price: price,
         sample: profile.specimen_type || 'Blood',
-        max_discount_percentage: parseFloat(profile.max_discount_percentage) || 20,
+        max_discount_percentage: maxOf(profile.max_discount_percentage),
         discount_percent: 0,
         discount_amount: 0,
         net_price: price
@@ -348,7 +351,7 @@ export default function FrontDeskWorkstation() {
         name: p.name,
         price: price,
         sample: p.specimen_type || 'Blood',
-        max_discount_percentage: parseFloat(p.max_discount_percentage) || 20,
+        max_discount_percentage: maxOf(p.max_discount_percentage),
         discount_percent: 0,
         discount_amount: 0,
         net_price: price
@@ -360,7 +363,8 @@ export default function FrontDeskWorkstation() {
   // Financial Computations
   const subtotal = selectedTests.reduce((acc, curr) => acc + curr.price, 0);
   const itemsDiscountTotal = selectedTests.reduce((acc, curr) => acc + (curr.discount_amount || 0), 0);
-  const additionalDiscountAmount = Math.round((subtotal * Number(discountPercent || 0)) / 100);
+  const discountCeiling = selectedTests.reduce((acc, curr) => acc + Math.round((curr.price * maxOf(curr.max_discount_percentage)) / 100), 0);
+  const additionalDiscountAmount = Math.min(Math.round((subtotal * Number(discountPercent || 0)) / 100), Math.max(0, discountCeiling - itemsDiscountTotal));
   const totalDiscount = itemsDiscountTotal + additionalDiscountAmount;
   const netTotal = Math.max(0, subtotal - totalDiscount);
   const totalPaid = (Number(cashPaid) || 0) + (Number(cardPaid) || 0);
@@ -886,7 +890,7 @@ export default function FrontDeskWorkstation() {
                                 <input
                                   type="number"
                                   min="0"
-                                  max={t.max_discount_percentage || 20}
+                                  max={maxOf(t.max_discount_percentage)}
                                   value={t.discount_percent || 0}
                                   onChange={(e) => handleItemDiscountChange(idx, e.target.value)}
                                   className="w-14 px-1.5 py-0.5 text-center bg-white border border-slate-300 rounded-md font-bold font-mono text-xs focus:ring-2 focus:ring-purple-500"
@@ -894,7 +898,7 @@ export default function FrontDeskWorkstation() {
                                 <span className="font-bold text-slate-500">%</span>
                               </div>
                               <span className="text-[9px] font-semibold text-purple-700 bg-purple-50 px-1 rounded mt-0.5">
-                                Max: {t.max_discount_percentage || 20}%
+                                Max: {maxOf(t.max_discount_percentage)}%
                               </span>
                             </div>
                           </td>
