@@ -22,3 +22,7 @@ Finance operations done (see lab-screens-33-finance-ops). Remaining: inventory v
 ## Phase 34
 
 Specimen custody, aliquots, storage and disposal done. Remaining: inventory vendors, FHIR read endpoints, custom roles, signed webhooks, compliance extras (temperature sensors, training, credential uploads).
+
+## Phase 35
+
+Lab Admin can create users (any role except Super Admin, always in their own branch) and add tests, prices and result parameters. A new test must carry its maximum discount (0 to 100). Server now enforces: price from the catalogue, per-test ceiling (including 0 = no discount), amount ceiling, and a combined ceiling for bill-level discounts. Front desk shows the ceiling and caps the extra discount. Known limit: the catalogue is global, so a Lab Admin price change applies to every branch.
