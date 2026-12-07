@@ -93,7 +93,8 @@ class DashboardStatsView(APIView):
     write_roles = []
 
     def get(self, request):
-        bid = None if is_super(request.user) else (request.user.assigned_branch_id or -1)
+        picked = request.query_params.get('branch')
+        bid = (int(picked) if picked and picked.isdigit() else None) if is_super(request.user) else (request.user.assigned_branch_id or -1)
         patients_qs = Patient.objects.all()
         orders_qs = DiagnosticOrder.objects.all()
         results_qs = Result.objects.all()
