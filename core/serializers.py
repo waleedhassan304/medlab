@@ -63,6 +63,11 @@ class ProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Use a value from 0 to 100.')
         return v
 
+    def validate_cost_price(self, v):
+        if v < 0:
+            raise serializers.ValidationError('The cost cannot be negative.')
+        return v
+
     def validate_standard_price(self, v):
         if v < 0:
             raise serializers.ValidationError('The price cannot be negative.')
@@ -73,6 +78,8 @@ class ProfileSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if request is not None and getattr(request.user, 'role', None) in ('REFERRING_DOCTOR', 'PATIENT'):
             data.pop('max_discount_percentage', None)  # internal pricing policy
+        if request is not None and getattr(request.user, 'role', None) not in ('SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE'):
+            data.pop('cost_price', None)  # what a test costs the lab is management information
         return data
 
 class PatientSerializer(serializers.ModelSerializer):
