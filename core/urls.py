@@ -34,7 +34,7 @@ from core.views_finance_ops import ExpenseViewSet, AgentViewSet, RefundView
 from core.views_compliance import EquipmentViewSet, SopViewSet, CredentialViewSet, PhcBundleView
 from core.views_labadmin import (
     BranchDashboardView, TechnicianActivityView, ReconciliationView, DuesLedgerView, PayoutBatchViewSet,
-    TestAnalyticsView, PhcReadinessView, PhcExportView, InventoryViewSet
+    TestAnalyticsView, TestProfitView, TestProfitOrdersView, PhcReadinessView, PhcExportView, InventoryViewSet
 )
 
 router = DefaultRouter()
@@ -131,6 +131,8 @@ urlpatterns = [
     path('api/reports/phc-readiness/', PhcReadinessView.as_view()),
     path('api/reports/phc-readiness/export/', PhcExportView.as_view()),
     path('api/reports/phc-readiness/bundle/', PhcBundleView.as_view()),
+    path('api/reports/test-profit/', TestProfitView.as_view()),
+    path('api/reports/test-profit/<int:profile_id>/', TestProfitOrdersView.as_view()),
     path('api/invoices/<int:pk>/refund/', RefundView.as_view()),
     path('api/b2b/payments/import/', RemittanceImportView.as_view()),
     path('api/hl7/messages/', HL7MessagesView.as_view(), name='hl7-messages'),
