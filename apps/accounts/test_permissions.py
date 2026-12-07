@@ -112,3 +112,18 @@ class SuperAdminTests(PermissionBase):
     def test_pnl_roles(self):
         self.assertEqual(self.client_for('SUPER_ADMIN').get('/api/reports/consolidated-pnl/').status_code, 200)
         self.assertEqual(self.client_for('RECEPTIONIST').get('/api/reports/consolidated-pnl/').status_code, 403)
+
+
+    def test_super_admin_dashboard_follows_the_branch_picker(self):
+        from apps.clinical.models import Patient
+        b1 = Branch.objects.create(code='K1', name='K1', city='L', address='a', phone='1')
+        b2 = Branch.objects.create(code='K2', name='K2', city='L', address='a', phone='2')
+        Patient.objects.create(full_name='A', gender='M', phone_number='1', registered_branch=b1)
+        Patient.objects.create(full_name='B', gender='M', phone_number='2', registered_branch=b2)
+        Patient.objects.create(full_name='C', gender='M', phone_number='3', registered_branch=b2)
+        sup = User.objects.create_user(username='kpi_sup', password='x', role='SUPER_ADMIN')
+        c = APIClient(); c.force_authenticate(sup)
+        total = c.get('/api/dashboard/stats/').json()['total_patients']
+        self.assertEqual(c.get(f'/api/dashboard/stats/?branch={b2.id}').json()['total_patients'], 2)
+        self.assertEqual(c.get(f'/api/dashboard/stats/?branch={b1.id}').json()['total_patients'], 1)
+        self.assertGreaterEqual(total, 3)
