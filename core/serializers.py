@@ -58,6 +58,16 @@ class ProfileSerializer(serializers.ModelSerializer):
         model = Profile
         fields = '__all__'
 
+    def validate_max_discount_percentage(self, v):
+        if not (0 <= v <= 100):
+            raise serializers.ValidationError('Use a value from 0 to 100.')
+        return v
+
+    def validate_standard_price(self, v):
+        if v < 0:
+            raise serializers.ValidationError('The price cannot be negative.')
+        return v
+
     def to_representation(self, obj):
         data = super().to_representation(obj)
         request = self.context.get('request')
