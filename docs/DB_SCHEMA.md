@@ -102,3 +102,7 @@ clinical_diagnosticorder gains three nullable FKs to User: assigned_phlebotomist
 - clinical_specimen: parent (self FK, aliquots), storage_location, stored_at, retain_until, disposed_at, disposed_by.
 - clinical_specimenevent: specimen, event (COLLECTED, RECEIVED, REJECTED, ALIQUOTED, STORED, DISPOSED), actor, location, note, at. Written when a tube is collected, accessioned, rejected, split, stored or disposed. Tubes handled before this phase have no events.
 - Aliquots have status PROCESSED, carry no results, and are ignored by the worklist, auto-verify and the report PDF.
+
+## Phase 36 additions (cost and profit, migration catalog 0003)
+
+catalog_profile.cost_price: what one test costs the lab. Copied into each order item (order_items_json.cost_price) when the order is made, so a later cost change does not rewrite past profit. Visible only to Super Admin, Lab Admin and Finance. Endpoints: /api/reports/test-profit/ and /api/reports/test-profit/<profile_id>/ (orders of one test).
