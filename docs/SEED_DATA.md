@@ -179,3 +179,7 @@ Adds derived analytes A-LDL, A-EGFR and A-ANC with reference intervals. Safe to 
 ## Step 14 (Phase 31)
 
 Creates all-day (CUSTOM) rosters for today for the phlebotomist, technician and pathologist demo users so a new order always has people on shift. Rosters are dated today, so rerun seed_data on a new day. Step 8 now looks up the technician roster by shift type so both rosters can exist.
+
+## Step 15 (Phase 36)
+
+Sets demo cost prices to 60 percent of the fee, only for tests whose cost is still 0. Replace with real costs in Tests and Prices.
