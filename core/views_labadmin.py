@@ -321,6 +321,76 @@ class TestAnalyticsView(LabAdminView):
                          'top': rows[:5], 'bottom': rows[-5:][::-1] if len(rows) > 5 else []})
 
 
+def profit_lines(request):
+    """One row per test on every non-cancelled order of the branch in the date range. Cost is the snapshot taken when
+    the order was made. Orders made before costs existed fall back to the test's current cost (cost_known False)."""
+    from apps.finance.models import AgentCommissionEntry
+    b = resolve_branch(request)
+    today = timezone.localdate()
+    d_from = parse_date(request.query_params.get('from'), today.replace(day=1))
+    d_to = parse_date(request.query_params.get('to'), today)
+    orders = DiagnosticOrder.objects.filter(branch=b, created_at__date__range=(d_from, d_to)).exclude(status=OrderStatus.CANCELLED)
+    if request.query_params.get('completed') in ('1', 'true'):
+        orders = orders.filter(status=OrderStatus.DELIVERED)
+    orders = orders.select_related('patient').prefetch_related('profiles')
+    lines = []
+    for o in orders:
+        items = {str(i.get('profile_id') or i.get('id')): i for i in (o.order_items_json or []) if isinstance(i, dict)}
+        for p in o.profiles.all():
+            item = items.get(str(p.id), {})
+            gross = Decimal(str(item.get('standard_price', p.standard_price) or p.standard_price))
+            charged = Decimal(str(item.get('net_price', gross) if item.get('net_price') is not None else gross))
+            snap = item.get('cost_price')
+            cost = Decimal(str(snap)) if snap is not None else p.cost_price
+            lines.append({'order': o, 'profile': p, 'gross': gross, 'charged': charged, 'cost': cost, 'cost_known': snap is not None or p.cost_price > 0})
+    return b, d_from, d_to, orders, lines, AgentCommissionEntry
+
+
+class TestProfitView(LabAdminView):
+    """Overview: tests done, what they cost, what was charged and the profit, per test and in total."""
+    def get(self, request):
+        from apps.finance.models import Expense
+        b, d_from, d_to, orders, lines, _agent = profit_lines(request)
+        rows = {}
+        for ln in lines:
+            p = ln['profile']
+            r = rows.setdefault(p.id, {'profile_id': p.id, 'code': p.code, 'name': p.name, 'tests': 0, 'gross': ZERO, 'charged': ZERO, 'cost': ZERO, 'cost_missing': 0})
+            r['tests'] += 1
+            r['gross'] += ln['gross']
+            r['charged'] += ln['charged']
+            r['cost'] += ln['cost']
+            r['cost_missing'] += 0 if ln['cost_known'] else 1
+        out = []
+        for r in rows.values():
+            profit = r['charged'] - r['cost']
+            out.append({**{k: (float(v) if isinstance(v, Decimal) else v) for k, v in r.items()}, 'discount': float(r['gross'] - r['charged']), 'profit': float(profit),
+                        'margin_pct': round(float(profit / r['charged'] * 100), 1) if r['charged'] else 0.0})
+        out.sort(key=lambda r: -r['profit'])
+        tot = {k: sum(r[k] for r in out) for k in ('tests', 'gross', 'charged', 'cost', 'discount', 'profit', 'cost_missing')}
+        commissions = (DoctorCommissionEntry.objects.filter(invoice__branch=b, created_at__date__range=(d_from, d_to)).aggregate(s=models.Sum('commission_earned'))['s'] or ZERO) \
+            + (_agent.objects.filter(order__branch=b, created_at__date__range=(d_from, d_to)).aggregate(s=models.Sum('commission_earned'))['s'] or ZERO)
+        expenses = Expense.objects.filter(branch=b, spent_on__range=(d_from, d_to)).aggregate(s=models.Sum('amount'))['s'] or ZERO
+        tot.update({'commissions': float(commissions), 'expenses': float(expenses), 'operating_profit': round(tot['profit'] - float(commissions) - float(expenses), 2),
+                    'margin_pct': round(tot['profit'] / tot['charged'] * 100, 1) if tot['charged'] else 0.0, 'orders': orders.count()})
+        return Response({'from': d_from, 'to': d_to, 'completed_only': request.query_params.get('completed') in ('1', 'true'), 'totals': tot, 'tests': out})
+
+
+class TestProfitOrdersView(LabAdminView):
+    """Every order that contains one test, with its cost, charge and profit."""
+    def get(self, request, profile_id):
+        b, d_from, d_to, orders, lines, _agent = profit_lines(request)
+        rows = []
+        for ln in lines:
+            if ln['profile'].id != profile_id:
+                continue
+            o = ln['order']
+            rows.append({'order_number': o.order_number, 'date': o.created_at.date(), 'patient': o.patient.full_name, 'mr_number': o.patient.mr_number, 'status': o.status,
+                         'gross': float(ln['gross']), 'discount': float(ln['gross'] - ln['charged']), 'charged': float(ln['charged']), 'cost': float(ln['cost']),
+                         'profit': float(ln['charged'] - ln['cost']), 'cost_known': ln['cost_known']})
+        rows.sort(key=lambda r: r['date'], reverse=True)
+        return Response({'from': d_from, 'to': d_to, 'count': len(rows), 'orders': rows})
+
+
 class PhcReadinessView(LabAdminView):
     """Page 16. Readiness from facts we hold. Evidence documents are out of scope (see handoff)."""
 
