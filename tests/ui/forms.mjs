@@ -39,7 +39,7 @@ const notice = (page, re) => page.getByRole('status').filter({ hasText: re }).fi
 
 await scenario('super admin adds a user through the form', async () => {
   const { page } = await session('admin');
-  await page.getByRole('button', { name: /Page 3: Users/ }).click();
+  await page.getByRole('button', { name: /Users & Roles/ }).click();
   await page.getByRole('button', { name: /Add User/ }).click();
   await page.getByLabel('Username').fill(`ui_${tag}`);
   await page.getByLabel('First name').fill('Ui');
@@ -53,7 +53,7 @@ await scenario('super admin adds a user through the form', async () => {
 
 await scenario('lab admin adds an inventory lot', async () => {
   const { page } = await session('labadmin');
-  await page.getByRole('button', { name: /Page 17: Inventory/ }).click();
+  await page.getByRole('button', { name: /Inventory/ }).click();
   await page.getByRole('button', { name: /Add item/ }).click();
   const f = page.locator('form').filter({ hasText: 'Reorder level' });
   await f.getByLabel('Name').fill(`UI Reagent ${tag}`);
@@ -68,7 +68,7 @@ await scenario('lab admin adds an inventory lot', async () => {
 
 await scenario('doctor sends an electronic order', async () => {
   const { page } = await session('drasif');
-  await page.getByRole('button', { name: /Page 39: Order Entry/ }).click();
+  await page.getByRole('button', { name: /Order Entry/ }).click();
   await page.getByLabel('Patient full name').fill(`UI ${tag} Patient`);
   await page.getByLabel('Mobile phone').fill('03001112222');
   await page.locator('input[type="checkbox"]').first().check();
@@ -180,7 +180,7 @@ await scenario('front desk closes the cash drawer with a note count', async () =
   cleanup.push(async () => sh(`from apps.finance.models import DailyCashClose\nfrom apps.compliance.models import AdverseIncident\nfrom django.utils import timezone\nDailyCashClose.objects.filter(notes__contains='[bag BAG-LHR-HUB-01-${bagNo}]').delete()\nAdverseIncident.objects.filter(incident_number='INC-CASH-LHR-HUB-01-' + timezone.localdate().strftime('%Y%m%d')).delete()\n`));
   const { page } = await session('receptionist');
   await page.getByRole('button', { name: 'Desk Operations' }).click();
-  await page.getByRole('button', { name: /Page 37: Cash Close/ }).click();
+  await page.getByRole('button', { name: /Cash Close/ }).click();
   if (await page.getByText(/Drawer closed/).count()) throw new Error('today is already closed, run the cleanup first');
   await page.getByLabel('PKR 100 notes').fill('3');
   await page.getByLabel(/Seal bag number/).fill(`BAG-LHR-HUB-01-${bagNo}`);
@@ -207,7 +207,7 @@ await scenario('finance records a corporate client payment', async () => {
 await scenario('technician saves a QC run and sees the Westgard verdict', async () => {
   cleanup.push(async () => sh(`from apps.compliance.models import QualityControlRun\nQualityControlRun.objects.filter(control_lot_number='UI-${tag}').delete()\n`));
   const { page } = await session('technician');
-  await page.getByRole('button', { name: /Page 24: QC/ }).click();
+  await page.getByRole('button', { name: /^QC/ }).click();
   const sel = page.getByLabel('Analyte');
   await sel.selectOption({ index: 1 });
   await page.getByLabel('Measured value').fill('125');
