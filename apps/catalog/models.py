@@ -14,6 +14,7 @@ class Profile(models.Model):
     name = models.CharField(max_length=200)
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='profiles')
     standard_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    cost_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, help_text="What one test costs the lab (reagents, consumables). Used for profit reports only.")
     max_discount_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, help_text="Maximum allowed discount percentage set by Lab Admin / Super Admin")
     loinc_code = models.CharField(max_length=50, blank=True, null=True)
     specimen_type = models.CharField(max_length=100, default='EDTA Whole Blood')
