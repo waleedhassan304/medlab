@@ -27,7 +27,7 @@ from core.serializers import (
 from apps.catalog.models import ReferenceInterval
 from apps.finance.models import DoctorCommissionRule, Expense, AgentCommissionEntry, CommissionAgent
 from apps.compliance.models import AuditLog
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.clinical import result_rules
 from apps.clinical.numbering import create_numbered_order
 from apps.shifts.assignment import assign_order
@@ -130,9 +130,22 @@ class UserViewSet(AuditedMixin, BranchScopedMixin, viewsets.ModelViewSet):
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ALL_STAFF
-    write_roles = ['SUPER_ADMIN']
-    action_roles = {'roles': ALL_STAFF, 'add_doctor': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST'], 'set_password': ['SUPER_ADMIN'], 'deactivate': ['SUPER_ADMIN']}
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN']
+    action_roles = {'roles': ALL_STAFF, 'add_doctor': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST'], 'set_password': ['SUPER_ADMIN', 'LAB_ADMIN'], 'deactivate': ['SUPER_ADMIN', 'LAB_ADMIN']}
     branch_field = 'assigned_branch'
+
+    def _lab_admin_limits(self, serializer):
+        """Lab Admin: any role except Super Admin, always inside their own branch."""
+        u = self.request.user
+        if u.role != 'LAB_ADMIN':
+            return
+        if serializer.validated_data.get('role') == 'SUPER_ADMIN' or (serializer.instance and serializer.instance.role == 'SUPER_ADMIN'):
+            raise PermissionDenied('Only a Super Administrator can create or change a Super Administrator.')
+        serializer.validated_data['assigned_branch'] = u.assigned_branch
+
+    def perform_create(self, serializer):
+        self._lab_admin_limits(serializer)
+        super().perform_create(serializer)
 
     def get_queryset(self):
         if self.request.user.role in ('SUPER_ADMIN', 'LAB_ADMIN'):
@@ -150,6 +163,7 @@ class UserViewSet(AuditedMixin, BranchScopedMixin, viewsets.ModelViewSet):
             not User.objects.filter(role='SUPER_ADMIN', is_active=True).exclude(pk=user.pk).exists()
 
     def perform_update(self, serializer):
+        self._lab_admin_limits(serializer)
         inst = serializer.instance
         new_role = serializer.validated_data.get('role', inst.role)
         new_active = serializer.validated_data.get('is_active', inst.is_active)
@@ -165,6 +179,8 @@ class UserViewSet(AuditedMixin, BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def set_password(self, request, pk=None):
         user = self.get_object()
+        if request.user.role == 'LAB_ADMIN' and user.role == 'SUPER_ADMIN':
+            raise PermissionDenied('Only a Super Administrator can change a Super Administrator.')
         password = request.data.get('password', '')
         if len(password) < 8:
             return Response({"error": "Password must be at least 8 characters."}, status=status.HTTP_400_BAD_REQUEST)
@@ -177,6 +193,10 @@ class UserViewSet(AuditedMixin, BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def deactivate(self, request, pk=None):
         user = self.get_object()
+        if request.user.role == 'LAB_ADMIN' and user.role == 'SUPER_ADMIN':
+            raise PermissionDenied('Only a Super Administrator can change a Super Administrator.')
+        if user.pk == request.user.pk:
+            return Response({"error": "You cannot deactivate your own account."}, status=status.HTTP_400_BAD_REQUEST)
         if self._is_last_super(user):
             return Response({"error": "Cannot deactivate the last active Super Administrator."}, status=status.HTTP_400_BAD_REQUEST)
         user.is_active = False
@@ -274,16 +294,31 @@ class ProfileViewSet(AuditedMixin, viewsets.ModelViewSet):
     serializer_class = ProfileSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ALL_STAFF + ['REFERRING_DOCTOR', 'PATIENT']
-    write_roles = ['SUPER_ADMIN']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN']
     action_roles = {'update_discount_policy': ['SUPER_ADMIN', 'LAB_ADMIN']}
+
+    def create(self, request, *args, **kwargs):
+        try:
+            ceiling = Decimal(str(request.data.get('max_discount_percentage')))
+        except Exception:
+            ceiling = None
+        if ceiling is None or not (Decimal('0') <= ceiling <= Decimal('100')):
+            raise ValidationError({'max_discount_percentage': 'Set the maximum discount for this test (0 to 100). Front desk cannot exceed it.'})
+        return super().create(request, *args, **kwargs)
 
     @action(detail=True, methods=['post', 'patch'])
     def update_discount_policy(self, request, pk=None):
         profile = self.get_object()
         max_disc = request.data.get('max_discount_percentage')
         if max_disc is not None:
+            try:
+                new_limit = Decimal(str(max_disc))
+            except Exception:
+                new_limit = None
+            if new_limit is None or not (Decimal('0') <= new_limit <= Decimal('100')):
+                return Response({"error": "max_discount_percentage must be between 0 and 100."}, status=status.HTTP_400_BAD_REQUEST)
             old = profile.max_discount_percentage
-            profile.max_discount_percentage = Decimal(str(max_disc))
+            profile.max_discount_percentage = new_limit
             profile.save()
             log_action(request, 'profile.discount_change', profile, {'field': 'max_discount_percentage', 'old': str(old), 'new': str(profile.max_discount_percentage)})
             return Response({
@@ -301,7 +336,7 @@ class AnalyteViewSet(AuditedMixin, viewsets.ModelViewSet):
     serializer_class = AnalyteSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ALL_STAFF + ['REFERRING_DOCTOR']
-    write_roles = ['SUPER_ADMIN']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN']
 
 class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Patient.objects.all().order_by('-created_at')
@@ -571,9 +606,9 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                     if not prof:
                         continue
                     
-                    price = Decimal(str(item.get('price', prof.standard_price)))
+                    price = prof.standard_price  # the catalogue decides the price, never the client
                     disc_pct = Decimal(str(item.get('discount_percent', 0)))
-                    max_allowed_disc = prof.max_discount_percentage or Decimal("20.00")
+                    max_allowed_disc = prof.max_discount_percentage
 
                     # STRICT RBAC POLICY: discount cannot exceed profile's max_discount_percentage set by Admin
                     if disc_pct > max_allowed_disc:
@@ -582,6 +617,8 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                         }, status=status.HTTP_400_BAD_REQUEST)
 
                     disc_amt = Decimal(str(item.get('discount_amount', (price * disc_pct) / Decimal("100.00"))))
+                    if disc_amt < 0 or disc_amt > (price * max_allowed_disc / Decimal("100.00")) + Decimal("0.01"):
+                        return Response({"error": f"Discount of PKR {disc_amt} on test '{prof.name}' exceeds its maximum of {max_allowed_disc}%."}, status=status.HTTP_400_BAD_REQUEST)
                     net_item_price = max(Decimal("0.00"), price - disc_amt)
 
                     order_items_record.append({
@@ -607,7 +644,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                         "name": prof.name,
                         "specimen_type": prof.specimen_type,
                         "standard_price": float(price),
-                        "max_discount_percentage": float(prof.max_discount_percentage or 20),
+                        "max_discount_percentage": float(prof.max_discount_percentage),
                         "discount_percentage": 0.0,
                         "discount_amount": 0.0,
                         "net_price": float(price)
@@ -615,7 +652,10 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                     gross_total += price
 
             bill_discount = Decimal(str(data.get('discount_amount', 0)))
-            total_discount = line_discounts_total if line_discounts_total > 0 else bill_discount
+            total_discount = max(line_discounts_total, bill_discount)
+            ceiling_total = sum((Decimal(str(i['standard_price'])) * Decimal(str(i['max_discount_percentage'])) / Decimal("100.00") for i in order_items_record), Decimal("0.00"))
+            if total_discount > ceiling_total + Decimal("0.01"):
+                return Response({"error": f"The total discount of PKR {total_discount} is above the combined ceiling of PKR {ceiling_total.quantize(Decimal('0.01'))} for these tests."}, status=status.HTTP_400_BAD_REQUEST)
             final_total_amount = gross_total  # never trust a client supplied total
             final_net_payable = max(Decimal("0.00"), final_total_amount - total_discount)
 
