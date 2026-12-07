@@ -15,6 +15,7 @@ import {
 
 import ComplianceHub from './ComplianceHub';
 import FinanceOps from './FinanceOps';
+import TestProfit from './TestProfit';
 import { LabUsers, LabCatalog } from './LabAdminCatalogUsers';
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-sky-500';
 const btnCls = 'px-3 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
@@ -33,6 +34,8 @@ const STATUS_TONE = { Compliant: 'bg-emerald-100 text-emerald-800', 'At risk': '
 export default function LabAdminDashboard() {
   const me = getStoredAuthUser();
   const [tab, setTab] = useState('branch_ops');
+  const [moneyTab, setMoneyTab] = useState('dues');
+  const sec = (id) => tab === id || (tab === 'money' && moneyTab === id);
   const [notice, setNotice] = useState(null);
   const say = (ok, text) => { setNotice({ ok, text }); setTimeout(() => setNotice(null), 6000); };
 
@@ -94,15 +97,15 @@ export default function LabAdminDashboard() {
       getDepartments().then(setDepartments);
     }
     if (tab === 'tech_activity') getTechnicianActivity({}).then((r) => (r.success ? setActivity(r.data) : say(false, r.error)));
-    if (tab === 'reconciliation') loadRec();
-    if (tab === 'dues') loadDues();
-    if (tab === 'commissions') loadCommissions();
+    if (sec('reconciliation')) loadRec();
+    if (sec('dues')) loadDues();
+    if (sec('commissions')) loadCommissions();
     if (tab === 'analytics') getTestAnalytics({}).then((r) => (r.success ? setAnalytics(r.data) : say(false, r.error)));
     if (tab === 'phc_msds') getPhcReadiness().then((r) => (r.success ? setPhc(r.data) : say(false, r.error)));
     if (tab === 'inventory') loadItems();
     if (tab === 'incidents') loadIncidents();
     if (tab === 'discount_policy') getProfiles().then((p) => { setProfiles(p); const m = {}; p.forEach((x) => { m[x.id] = x.max_discount_percentage; }); setPolicy(m); });
-  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, moneyTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const days = Array.from({ length: 7 }, (_, i) => iso(addDays(new Date(weekStart), i)));
   const shiftAt = (uid, day) => shifts.find((s) => s.staff_member === uid && s.date === day);
@@ -158,10 +161,9 @@ export default function LabAdminDashboard() {
   };
 
   const tabs = [
-    ['branch_ops', Activity, 'Page 8: Branch Ops'], ['shift_roster', Clock, 'Page 9: Shifts'], ['tech_activity', Users, 'Page 10: Tech Activity'],
-    ['reconciliation', Banknote, 'Page 11: Reconciliation'], ['dues', DollarSign, 'Page 12: Dues'], ['commissions', DollarSign, 'Pages 13-14: Commissions & Payouts'],
-    ['analytics', BarChart3, 'Page 15: Analytics'], ['phc_msds', ShieldCheck, 'Page 16: PHC'], ['inventory', Package, 'Page 17: Inventory'],
-    ['incidents', AlertTriangle, 'Page 18: Incidents'], ['finance_ops', Banknote, 'Expenses, Refunds and Agents'], ['staff_users', Users, 'Staff Users'], ['catalog', Percent, 'Tests and Prices'], ['discount_policy', Percent, 'Discount Policy']
+    ['branch_ops', Activity, 'Overview'], ['shift_roster', Clock, 'Shifts'], ['tech_activity', Users, 'Tech Activity'],
+    ['money', DollarSign, 'Money: Dues, Commissions, Cash'], ['phc_msds', ShieldCheck, 'PHC Compliance'], ['inventory', Package, 'Inventory'],
+    ['incidents', AlertTriangle, 'Incidents'], ['staff_users', Users, 'Staff Users'], ['catalog', Percent, 'Tests and Prices']
   ];
   const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
   const openInc = incidents.filter((i) => !i.is_resolved).length;
@@ -194,6 +196,7 @@ export default function LabAdminDashboard() {
         </div>
       )}
 
+      {tab === 'branch_ops' && <TestProfit say={say} />}
       {tab === 'shift_roster' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
@@ -232,7 +235,11 @@ export default function LabAdminDashboard() {
         </div>
       )}
 
-      {tab === 'reconciliation' && rec && (
+      {tab === 'money' && (
+        <div role="tablist" className="flex flex-wrap gap-2">{[['dues', 'Dues'], ['commissions', 'Commissions and payouts'], ['reconciliation', 'Cash reconciliation'], ['finance_ops', 'Expenses, refunds and agents']].map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={moneyTab === id} onClick={() => setMoneyTab(id)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${moneyTab === id ? 'bg-sky-700 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}>{label}</button>))}</div>
+      )}
+      {sec('reconciliation') && rec && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex items-end gap-3 border-b pb-3">
             <Field label="Business date"><input type="date" className={inputCls} value={recDate} onChange={(e) => { setRecDate(e.target.value); loadRec(e.target.value); }} /></Field>
@@ -251,7 +258,7 @@ export default function LabAdminDashboard() {
         </div>
       )}
 
-      {tab === 'dues' && dues && (
+      {sec('dues') && dues && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4"><Card label={`Receivables (${dues.accounts} accounts)`} value={money(dues.total_receivables)} />
             {Object.entries(dues.aging).map(([k, v]) => <Card key={k} label={`Aging ${k} days`} value={money(v)} tone={k === '60+' && v ? 'text-rose-700' : undefined} />)}</div>
@@ -267,7 +274,7 @@ export default function LabAdminDashboard() {
         </div>
       )}
 
-      {tab === 'commissions' && (
+      {sec('commissions') && (
         <div className="space-y-4">
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
             <h3 className="font-bold text-base text-slate-900">Monthly Partner Summary</h3>
@@ -302,7 +309,7 @@ export default function LabAdminDashboard() {
           <table className="w-full text-left text-xs"><tbody className="divide-y">{phc.checks.map((c) => (<tr key={c.standard}><td className="py-2 px-3 font-bold">{c.standard}</td><td className="py-2 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${STATUS_TONE[c.status]}`}>{c.status}</span></td><td className="py-2 px-3 text-slate-600">{c.detail}</td></tr>))}</tbody></table>
         </div>
       )}
-      {tab === 'finance_ops' && <FinanceOps say={say} />}
+      {sec('finance_ops') && <FinanceOps say={say} />}
       {tab === 'staff_users' && <LabUsers say={say} />}
       {tab === 'catalog' && <LabCatalog say={say} />}
       {tab === 'phc_msds' && <ComplianceHub say={say} onChange={() => getPhcReadiness().then((r) => r.success && setPhc(r.data))} />}
