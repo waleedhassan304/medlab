@@ -487,6 +487,10 @@ class Command(BaseCommand):
             if u and u.assigned_branch_id and dept:
                 ShiftRoster.objects.get_or_create(staff_member=u, branch=u.assigned_branch, department=dept, date=timezone.localdate(),
                                                   shift_type=ShiftType.CUSTOM, defaults={"bench_name": "Demo all-day cover"})
+        self.stdout.write("==> Step 15: demo cost prices at 60 percent of the fee, only where none is set (phase 36)...")
+        for prof in Profile.objects.filter(cost_price=0, standard_price__gt=0):
+            prof.cost_price = (prof.standard_price * Decimal("0.60")).quantize(Decimal("0.01"))
+            prof.save(update_fields=["cost_price"])
         self.stdout.write(self.style.SUCCESS(
             "\n=====================================================================================\n"
             "==> SUCCESS: Lahore Main Hub Fully Seeded!\n"
