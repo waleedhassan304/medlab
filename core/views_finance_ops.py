@@ -126,6 +126,12 @@ class AgentViewSet(viewsets.ModelViewSet):
     write_roles = MONEY_ROLES
     action_roles = {'entries': MONEY_ROLES, 'settle': MONEY_ROLES}
 
+    def perform_destroy(self, instance):
+        if instance.entries.exists():
+            raise ValidationError({'error': 'This agent has commission history. Mark the agent inactive instead.'})
+        log_action(self.request, 'agent.delete', instance)
+        instance.delete()
+
     @action(detail=True, methods=['get'])
     def entries(self, request, pk=None):
         rows = self.get_object().entries.select_related('order').order_by('-created_at')
