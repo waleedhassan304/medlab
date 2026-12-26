@@ -68,3 +68,7 @@ The workstations already share a small set of Tailwind classes for surfaces (`bg
 Blur is applied only to panes (`rounded-xl` / `rounded-2xl` surfaces), the header, sidebar and menus, never to rows or inputs, to keep scrolling smooth.
 
 Out of scope: per-screen layout changes, new components, dark mode for workstations.
+
+## Dark theme
+
+Users choose Light (default), Dark or Same as this device under Account & Security. `theme.js` toggles `html.dark`; all overrides live in `frontend/src/dark.css`, screen only, so print stays light. Base `#0a101d`, panes `rgba(30,41,59,0.55)`, text `#f1f5f9` to `#8391a7`, accent `#5eead4`; emerald, amber and rose are lightened for contrast. A new light-only utility class needs a matching rule in `dark.css`.
