@@ -160,6 +160,8 @@ class PreferenceTests(AuthBase):
         c = self.authed()
         self.assertEqual(c.put('/api/me/preferences/', {'language': 'ur', 'high_contrast': True}, format='json').json()['language'], 'ur')
         self.assertEqual(c.put('/api/me/preferences/', {'language': 'xx'}, format='json').status_code, 400)
+        self.assertEqual(c.put('/api/me/preferences/', {'theme': 'dark'}, format='json').json()['theme'], 'dark')
+        self.assertEqual(c.put('/api/me/preferences/', {'theme': 'pink'}, format='json').status_code, 400)
         self.assertEqual(c.put('/api/me/preferences/', {'is_admin': True}, format='json').status_code, 400)
 
     def test_bench_staff_cannot_mute_stat_alerts(self):
