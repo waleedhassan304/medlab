@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getExpenses, createExpense, getExpenseSummary, findInvoice, refundInvoice, getAgents, saveAgent, getAgentEntries, settleAgent, getB2bClients, importRemittance } from '../../services/api';
+import { getExpenses, createExpense, deleteExpense, getExpenseSummary, findInvoice, refundInvoice, getAgents, saveAgent, getAgentEntries, settleAgent, getB2bClients, importRemittance } from '../../services/api';
 
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-teal-500';
 const btnCls = 'px-3 py-1.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold';
@@ -25,6 +25,7 @@ export default function FinanceOps({ say, b2b }) {
   const load = useCallback(() => { getExpenses().then(setExp); getExpenseSummary().then((r) => r.success && setSum(r.data)); getAgents().then(setAgents); }, []);
   useEffect(() => { load(); if (b2b) getB2bClients().then(setClients); }, [load, b2b]);
   const addExpense = async (ev) => { ev.preventDefault(); const r = await createExpense(e); r.success ? (say(true, 'Expense recorded.'), setE({ ...e, description: '', amount: '' }), load()) : say(false, r.error); };
+  const removeExpense = async (x) => { if (!window.confirm(`Delete the expense "${x.description}" (${money(x.amount)})?`)) return; const r = await deleteExpense(x.id); r.success ? (say(true, 'Expense deleted.'), load()) : say(false, r.error); };
   const lookup = async (ev) => { ev.preventDefault(); const r = await findInvoice(num.trim()); setInv(r); if (!r) say(false, 'No invoice with that number in your branch.'); };
   const refund = async (ev) => {
     ev.preventDefault();
@@ -50,7 +51,7 @@ export default function FinanceOps({ say, b2b }) {
           <Field label="Date"><input required type="date" className={inputCls} value={e.spent_on} onChange={(x) => setE({ ...e, spent_on: x.target.value })} /></Field>
           <button className={btnCls}>Add expense</button>
         </form>
-        <table className="w-full text-left text-xs"><tbody className="divide-y">{exp.length === 0 && <tr><td className="py-3 text-slate-400">No expenses recorded.</td></tr>}{exp.slice(0, 15).map((x) => (<tr key={x.id}><td className="py-2 px-3">{x.spent_on}</td><td className="py-2 px-3">{(CATS.find(([c]) => c === x.category) || [])[1]}</td><td className="py-2 px-3">{x.description}</td><td className="py-2 px-3 text-right font-mono">{money(x.amount)}</td></tr>))}</tbody></table></div>
+        <table className="w-full text-left text-xs"><tbody className="divide-y">{exp.length === 0 && <tr><td className="py-3 text-slate-400">No expenses recorded.</td></tr>}{exp.slice(0, 15).map((x) => (<tr key={x.id}><td className="py-2 px-3">{x.spent_on}</td><td className="py-2 px-3">{(CATS.find(([c]) => c === x.category) || [])[1]}</td><td className="py-2 px-3">{x.description}</td><td className="py-2 px-3 text-right font-mono">{money(x.amount)}</td><td className="py-2 px-3 text-right"><button className="text-rose-700 font-semibold underline" onClick={() => removeExpense(x)}>Delete</button></td></tr>))}</tbody></table></div>
 
       <div className={box}><h3 className="font-bold text-base">Refund</h3>
         <form onSubmit={lookup} className="flex gap-2 items-end max-w-md"><Field label="Invoice number"><input required className={inputCls} value={num} onChange={(x) => setNum(x.target.value)} /></Field><button className={btnCls}>Find</button></form>
