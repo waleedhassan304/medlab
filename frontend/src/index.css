@@ -6,7 +6,8 @@
    It redefines the shared surface utilities so every workstation follows one look. */
 :root {
   --bg-base: #eef3f8;
-  --glass: rgba(255, 255, 255, 0.62);
+  --glass: rgba(255, 255, 255, 0.5);
+  --sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.12) 55%, rgba(255, 255, 255, 0.28));
   --glass-strong: rgba(255, 255, 255, 0.86);
   --glass-soft: rgba(248, 250, 252, 0.55);
   --glass-border: rgba(255, 255, 255, 0.7);
@@ -25,12 +26,14 @@ body {
   font-variant-numeric: tabular-nums;
   background-color: var(--bg-base);
   background-image:
-    radial-gradient(60rem 40rem at 8% -10%, rgba(94, 234, 212, 0.42), transparent 60%),
-    radial-gradient(55rem 40rem at 105% 5%, rgba(147, 197, 253, 0.45), transparent 60%),
-    radial-gradient(50rem 40rem at 50% 115%, rgba(196, 181, 253, 0.38), transparent 60%),
-    linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
-  background-size: auto, auto, auto, 32px 32px, 32px 32px;
+    radial-gradient(48rem 34rem at 12% 0%, rgba(45, 212, 191, 0.55), transparent 62%),
+    radial-gradient(44rem 34rem at 100% 8%, rgba(96, 165, 250, 0.55), transparent 62%),
+    radial-gradient(40rem 30rem at 45% 55%, rgba(103, 232, 249, 0.32), transparent 65%),
+    radial-gradient(46rem 34rem at 85% 95%, rgba(167, 139, 250, 0.5), transparent 62%),
+    radial-gradient(36rem 28rem at 5% 100%, rgba(244, 114, 182, 0.28), transparent 62%),
+    linear-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: auto, auto, auto, auto, auto, 32px 32px, 32px 32px;
   background-attachment: fixed;
 }
 
@@ -45,12 +48,49 @@ body {
 
 /* Panes: cards get the frosted blur and light edge */
 .bg-white.rounded-xl, .bg-white.rounded-2xl {
+  background-image: var(--sheen);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
   border-color: var(--glass-border);
   box-shadow: var(--highlight), var(--shadow);
 }
 .rounded-xl { border-radius: 14px; }
+
+/* Stat tiles: a small light pane with a cyan edge and a crisp number */
+.bg-white.rounded-xl.p-4 { position: relative; overflow: hidden; transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
+.bg-white.rounded-xl.p-4::after {
+  content: ''; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(20, 184, 166, 0), rgba(6, 182, 212, 0.75), rgba(139, 92, 246, 0));
+}
+.bg-white.rounded-xl.p-4:hover { transform: translateY(-2px); box-shadow: var(--highlight), 0 14px 36px -14px rgba(15, 23, 42, 0.3); }
+.text-xl.font-bold.text-slate-900, .text-2xl.font-bold.text-slate-900 {
+  background: linear-gradient(90deg, #0f172a, #0e7490); -webkit-background-clip: text; background-clip: text; color: transparent;
+  letter-spacing: -0.01em;
+}
+.uppercase { letter-spacing: 0.06em; }
+
+/* Section titles get a short accent mark */
+.rounded-xl h3.font-bold, .rounded-2xl h3.font-bold, .rounded-2xl h2.font-bold { letter-spacing: -0.01em; }
+.rounded-xl h3.font-bold::before, .rounded-2xl h2.font-bold::before {
+  content: ''; display: inline-block; width: 4px; height: 0.95em; margin-right: 0.55rem; vertical-align: -0.1em;
+  border-radius: 2px; background: var(--accent); box-shadow: var(--accent-glow);
+}
+
+/* Coloured buttons: glossy face and a glow in their own colour */
+button[class*="-600"], a[class*="-600"][class*="text-white"] { background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%); border-radius: 10px; }
+button.bg-teal-600, button.bg-emerald-600 { box-shadow: 0 6px 18px -8px rgba(13, 148, 136, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+button.bg-sky-600, button.bg-blue-600 { box-shadow: 0 6px 18px -8px rgba(2, 132, 199, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+button.bg-rose-600 { box-shadow: 0 6px 18px -8px rgba(225, 29, 72, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+button.bg-purple-600, button.bg-purple-700, button.bg-indigo-600 { box-shadow: 0 6px 18px -8px rgba(126, 34, 206, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+button:disabled { box-shadow: none !important; }
+
+/* Tables inside panes: rounded header band */
+.rounded-xl table thead tr, .rounded-2xl table thead tr { background-color: rgba(255, 255, 255, 0.45); }
+.rounded-xl table thead th:first-child, .rounded-2xl table thead th:first-child { border-top-left-radius: 10px; }
+.rounded-xl table thead th:last-child, .rounded-2xl table thead th:last-child { border-top-right-radius: 10px; }
+
+/* Status pills read as pills */
+span.rounded[class*="bg-"][class*="-100"] { border-radius: 999px; }
 
 /* Dialogs and dropdowns sit on stronger glass */
 .fixed .bg-white, [role="menu"], [role="dialog"] > div { background-color: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
