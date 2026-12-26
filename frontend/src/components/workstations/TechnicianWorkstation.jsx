@@ -42,6 +42,7 @@ export default function TechnicianWorkstation() {
   const [scan, setScan] = useState('');
   const [condition, setCondition] = useState({});
   const [work, setWork] = useState(null);
+  const [mineOnly, setMineOnly] = useState(false);
   const [active, setActive] = useState(null); // specimen with results
   const [values, setValues] = useState({});
   const [deltas, setDeltas] = useState({});
@@ -85,7 +86,7 @@ export default function TechnicianWorkstation() {
     const r = await lookupSpecimen(scan.trim());
     if (!r.success) return say(false, r.error);
     if (r.data.status === 'COLLECTED') { const a = await accessionSpecimen(r.data.id, { condition: 'ACCEPTABLE' }); a.success ? say(true, `${r.data.barcode} accessioned.`) : say(false, a.error); loadAccession(); }
-    else if (r.data.status === 'RECEIVED_BENCH') { setActive(r.data); setTab('entry'); }
+    else if (r.data.status === 'RECEIVED_BENCH') { setActive(r.data); setValues({}); setDeltas({}); setTab('entry'); }
     else say(false, `Specimen is ${r.data.status}.`);
     setScan('');
   };
@@ -106,13 +107,14 @@ export default function TechnicianWorkstation() {
       const l = await lookupSpecimen(active.barcode); if (l.success) setActive(l.data);
       say(true, r.data.auto_verified ? `${res.analyte_name} saved. All results are in range, so the order was auto-verified for the pathologist.` : `${res.analyte_name} saved.${r.data.derived && r.data.derived.length ? ' Calculated results were filled in.' : ''}`);
     } else if (r.error && r.error.includes('Delta')) {
-      const again = await enterResult(res.id, values[res.id], false);
-      setDeltas({ ...deltas, [res.id]: again.error });
+      setDeltas({ ...deltas, [res.id]: r.error });
     } else say(false, r.error);
   };
   const sendToPathologist = async () => {
     const r = await verifyOrder(active.order);
-    say(!(r && r.error), r?.message || 'Order sent to pathologist queue.');
+    if (r && r.error) return say(false, r.error);
+    say(true, r?.message || 'Order sent to pathologist queue.');
+    setActive(null); setTab('worklist');
   };
   const doReject = async () => {
     const r = await rejectSpecimen(rejecting.id, rej);
@@ -135,6 +137,7 @@ export default function TechnicianWorkstation() {
     ['worklist', ListChecks, 'Page 22: Worklist'], ['entry', FlaskConical, 'Page 23: Result Entry'], ['qc', Activity, 'Page 24: QC'], ['critical', PhoneCall, 'Page 27: Critical Values'], ['custody', ScanLine, 'Specimen Custody and Storage']];
   const hosted = useSideNav('main', tabs.map(([id, Icon, label]) => ({ id, Icon, label })), tab, (id) => setTab(id));
   const lastQc = qc[0];
+  const workRows = work ? work.rows.filter((r) => !mineOnly || r.mine) : [];
 
   return (
     <div className="space-y-6">
@@ -207,11 +210,12 @@ export default function TechnicianWorkstation() {
       )}
 
       {tab === 'worklist' && work && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
+          <label className="text-xs font-semibold text-slate-600 flex items-center gap-2"><input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> Only my work</label>
           <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Urgency</th><th className="py-2 px-3">Barcode</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Tests</th><th className="py-2 px-3">Assigned</th><th className="py-2 px-3">Elapsed / target</th><th className="py-2 px-3">State</th><th className="py-2 px-3">Action</th></tr></thead>
-            <tbody className="divide-y">{work.rows.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-slate-400">Nothing on the bench.</td></tr>}
-              {work.rows.map((r) => (<tr key={r.specimen_id}><td className="py-2 px-3 font-bold">{r.priority}</td><td className="py-2 px-3 font-mono">{r.barcode}</td><td className="py-2 px-3">{r.patient} <span className="text-slate-400">{r.age}/{r.sex}</span></td><td className="py-2 px-3">{r.profiles.join(', ')}</td><td className="py-2 px-3">{r.assigned_technician || 'Unassigned'}{r.mine && <b className="text-emerald-700"> (you)</b>}</td>
-                <td className={`py-2 px-3 ${r.overdue ? 'text-rose-700 font-bold' : ''}`}>{r.elapsed_minutes} / {r.target_minutes} min</td><td className="py-2 px-3">{r.state}</td>
+            <tbody className="divide-y">{workRows.length === 0 && <tr><td colSpan={8} className="py-4 text-center text-slate-400">Nothing on the bench.</td></tr>}
+              {workRows.map((r) => (<tr key={r.specimen_id}><td className="py-2 px-3 font-bold">{r.priority}</td><td className="py-2 px-3 font-mono">{r.barcode}</td><td className="py-2 px-3">{r.patient} <span className="text-slate-400">{r.age}/{r.sex}</span></td><td className="py-2 px-3">{r.profiles.join(', ')}</td><td className="py-2 px-3">{r.assigned_technician || 'Unassigned'}{r.mine && <b className="text-emerald-700"> (you)</b>}</td>
+                <td className={`py-2 px-3 ${r.overdue ? 'text-rose-700 font-bold' : ''}`}>{r.elapsed_minutes} / {r.target_minutes} min</td><td className="py-2 px-3">{r.state}{r.returned_reason && <div className="text-rose-700 font-bold">Returned by pathologist: {r.returned_reason}</div>}</td>
                 <td className="py-2 px-3 flex gap-2"><button className={btnCls} onClick={() => openEntry(r)}>Enter results</button><button className={ghostCls} onClick={async () => { const l = await lookupSpecimen(r.barcode); if (l.success) { setRejecting(l.data); setRej({ reason_code: 'HEMOLYZED', notes: '' }); setTab('reject'); } }}>Reject</button></td></tr>))}</tbody></table>
         </div>
       )}
@@ -223,7 +227,7 @@ export default function TechnicianWorkstation() {
             <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Analyte</th><th className="py-2 px-3">Value</th><th className="py-2 px-3">Unit</th><th className="py-2 px-3">Reference</th><th className="py-2 px-3">Flags</th><th className="py-2 px-3">Save</th></tr></thead>
               <tbody className="divide-y">{(active.results || []).map((r) => (
                 <tr key={r.id} className={r.is_critical_high || r.is_critical_low ? 'bg-rose-50' : ''}><td className="py-2 px-3 font-bold">{r.analyte_name}</td>
-                  <td className="py-2 px-3"><input aria-label={`Value for ${r.analyte_name}`} className={inputCls + ' w-28'} disabled={!!r.verified_at} value={values[r.id] ?? r.measured_value ?? ''} onChange={(e) => setValues({ ...values, [r.id]: e.target.value })} /></td>
+                  <td className="py-2 px-3"><input aria-label={`Value for ${r.analyte_name}`} className={inputCls + ' w-28'} disabled={!!r.verified_at} value={values[r.id] ?? r.measured_value ?? ''} onChange={(e) => setValues({ ...values, [r.id]: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && !r.verified_at && (values[r.id] ?? '') !== '' && saveValue(r)} /></td>
                   <td className="py-2 px-3">{r.unit}</td><td className="py-2 px-3 font-mono">{r.reference_range_display || '-'}</td>
                   <td className="py-2 px-3">{r.is_critical_high || r.is_critical_low ? <b className="text-rose-700">CRITICAL</b> : r.is_abnormal ? <b className="text-amber-700">Abnormal</b> : ''} {r.delta_flag && <span className="text-amber-700">Delta (prev {r.delta_previous_value})</span>}</td>
                   <td className="py-2 px-3">{deltas[r.id] ? (<div className="space-y-1"><div className="text-amber-700">{deltas[r.id]}</div><button className={ghostCls} onClick={() => saveValue(r, true)}>Confirm sample identity and save</button></div>) : <button className={btnCls} disabled={r.verified_at || (values[r.id] ?? '') === ''} onClick={() => saveValue(r)}><Save className="w-3.5 h-3.5" /> Save</button>}</td></tr>))}</tbody></table>
