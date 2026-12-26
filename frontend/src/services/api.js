@@ -578,4 +578,5 @@ export const disposeSpecimen = (id, reason) => call('post', `/specimens/${id}/di
 export const getStorage = () => call('get', '/specimens/storage/');
 export const getTestProfit = (params) => call('get', '/reports/test-profit/', undefined, { params });
 export const getTestProfitOrders = (id, params) => call('get', `/reports/test-profit/${id}/`, undefined, { params });
+export const returnOrderToBench = (id, reason) => call('post', `/orders/${id}/return_to_bench/`, { reason });
 export default apiClient;
