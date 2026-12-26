@@ -393,7 +393,7 @@ class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def history(self, request, pk=None):
         patient = self.get_object()
         orders = DiagnosticOrder.objects.filter(patient=patient).order_by('-created_at')
-        serializer = DiagnosticOrderSerializer(orders, many=True)
+        serializer = DiagnosticOrderSerializer(orders, many=True, context={'request': request})
         total_billed = sum(o.net_payable for o in orders)
         total_paid = sum(o.invoice.paid_amount for o in orders if hasattr(o, 'invoice'))
         total_dues = sum(o.invoice.dues_amount for o in orders if hasattr(o, 'invoice'))
