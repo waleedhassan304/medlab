@@ -123,7 +123,7 @@ class DiagnosticReportPDFGenerator:
                 Paragraph("<b>Flag</b>", header_label),
             ]]
 
-            specimens = order.specimens.filter(parent__isnull=True).prefetch_related('results__analyte')
+            specimens = order.specimens.filter(parent__isnull=True).exclude(status='REJECTED').prefetch_related('results__analyte')
             for specimen in specimens:
                 for res in specimen.results.all():
                     flag_text = "Normal"
@@ -157,7 +157,7 @@ class DiagnosticReportPDFGenerator:
                 elements.append(Spacer(1, 10))
                 elements.append(Paragraph("<b>Pathologist Comment:</b><br/>" + order.narrative_report.replace('&', '&amp;').replace('<', '&lt;').replace('\n', '<br/>'), header_label))
             elements.append(Spacer(1, 20))
-            signer = next((r.verified_by for s in order.specimens.all() for r in s.results.all() if r.verified_by_id), None)
+            signer = next((r.verified_by for s in order.specimens.all() if s.status != 'REJECTED' for r in s.results.all() if r.verified_by_id), None)
             if signer:
                 signer_lines = f"{signer.get_full_name() or signer.username}<br/>Consultant Pathologist ({signer.council_registration_number or 'registration not on file'})"
             else:
