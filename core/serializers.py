@@ -30,6 +30,16 @@ class UserSerializer(serializers.ModelSerializer):
         validated_data.pop('password', None)
         return super().update(instance, validated_data)
 
+    def validate(self, attrs):
+        request = self.context.get('request')
+        if self.instance is None or 'role' in attrs or 'assigned_branch' in attrs:
+            role = attrs.get('role', getattr(self.instance, 'role', None))
+            branch = attrs.get('assigned_branch', getattr(self.instance, 'assigned_branch', None))
+            lab_admin = request is not None and getattr(request.user, 'role', None) == 'LAB_ADMIN'  # their branch is filled in by the view
+            if not branch and not lab_admin and role not in ('SUPER_ADMIN', 'REFERRING_DOCTOR', 'PATIENT'):
+                raise serializers.ValidationError({'assigned_branch': 'Staff need a branch, or their screens stay empty.'})
+        return attrs
+
 class BranchSerializer(serializers.ModelSerializer):
     phc_days_left = serializers.SerializerMethodField()
 
@@ -128,7 +138,7 @@ class DiagnosticOrderSerializer(serializers.ModelSerializer):
     def to_representation(self, obj):
         data = super().to_representation(obj)
         request = self.context.get('request')
-        if request is not None and getattr(request.user, 'role', None) == 'RECEPTIONIST' and obj.status != 'DELIVERED':
+        if request is not None and getattr(request.user, 'role', None) in ('RECEPTIONIST', 'PATIENT', 'REFERRING_DOCTOR') and obj.status != 'DELIVERED':
             for sp in data['specimens']:  # unreleased results are not for the front desk
                 for r in sp['results']:
                     r.update(measured_value='', numeric_value=None, is_abnormal=False, is_critical_high=False,
@@ -186,6 +196,11 @@ class DoctorCommissionRuleSerializer(serializers.ModelSerializer):
     class Meta:
         model = DoctorCommissionRule
         fields = '__all__'
+
+    def validate_percentage_rate(self, v):
+        if v is not None and not 0 <= v <= 100:
+            raise serializers.ValidationError('Use 0 to 100.')
+        return v
 
     def get_doctor_name(self, obj):
         return obj.doctor.get_full_name() or obj.doctor.username
