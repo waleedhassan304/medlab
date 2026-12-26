@@ -262,7 +262,7 @@ export default function TechnicianWorkstation() {
           <p className="text-xs text-slate-500">Telephone or in-person notification needs read-back confirmation within 30 minutes of measurement.</p>
           <table className="w-full text-left text-xs"><tbody className="divide-y">{crit.length === 0 && <tr><td className="py-4 text-center text-slate-400">No open critical values.</td></tr>}
             {crit.map((r) => { const f = critForm[r.id] || {}; return (
-              <tr key={r.id}><td className="py-2 px-3 font-bold text-rose-700">{r.analyte_name}: {r.measured_value} {r.unit}</td>
+              <tr key={r.id}><td className="py-2 px-3"><div className="font-bold text-rose-700">{r.analyte_name}: {r.measured_value} {r.unit}</div><div className="text-slate-600">{r.patient} <span className="text-slate-400">{r.mr_number} • {r.order_number}</span></div></td>
                 <td className="py-2 px-3"><input aria-label="Recipient" placeholder="Recipient (blank uses referring doctor)" className={inputCls} value={f.recipient_name || ''} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, recipient_name: e.target.value } })} /></td>
                 <td className="py-2 px-3"><select aria-label="Method" className={inputCls} value={f.method || 'PHONE'} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, method: e.target.value } })}><option value="PHONE">Telephone</option><option value="IN_PERSON">In person</option><option value="EMAIL">Email</option></select></td>
                 <td className="py-2 px-3"><label className="flex items-center gap-1"><input type="checkbox" checked={!!f.read_back} onChange={(e) => setCritForm({ ...critForm, [r.id]: { ...f, read_back: e.target.checked } })} /> Read back confirmed</label></td>
