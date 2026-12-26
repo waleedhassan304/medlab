@@ -18,7 +18,7 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6">
+    <div className="auth-screen min-h-screen flex items-center justify-center p-6">
       <form onSubmit={submit} className="w-full max-w-sm bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-3">
         <h1 className="text-lg font-bold text-white">Choose a new password</h1>
         {done ? (<><p className="text-xs text-teal-300">Password changed.</p><a className="text-xs underline text-teal-300" href="/">Go to sign in</a></>) : (<>
