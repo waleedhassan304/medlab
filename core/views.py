@@ -443,6 +443,8 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def verify_order(self, request, pk=None):
         order = self.get_object()
+        if order.status == OrderStatus.VERIFIED:  # auto-verify may already have sent it
+            return Response({"status": "SUCCESS", "message": f"Order {order.order_number} is already waiting for the pathologist."})
         if order.status not in (OrderStatus.ORDERED, OrderStatus.COLLECTED, OrderStatus.IN_PROCESS):
             return Response({"error": f"Order is {order.status} and cannot be sent to the pathologist."}, status=status.HTTP_409_CONFLICT)
         live = order.specimens.filter(parent__isnull=True).exclude(status=SpecimenStatus.REJECTED)
@@ -1105,7 +1107,7 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     serializer_class = InvoiceSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST', 'PATIENT']
-    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']
+    write_roles = []  # invoices change through collect, refund and order creation only
     action_roles = {'collect': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']}
     branch_field = 'branch'
     patient_field = 'patient__user_account'
@@ -1147,7 +1149,7 @@ class PaymentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     serializer_class = PaymentSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST', 'PATIENT']
-    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'RECEPTIONIST']
+    write_roles = []  # a payment row is created by collect, refund or an order, so it always matches its invoice
     branch_field = 'invoice__branch'
     patient_field = 'invoice__patient__user_account'
 
@@ -1156,7 +1158,7 @@ class DoctorCommissionEntryViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     serializer_class = DoctorCommissionEntrySerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'REFERRING_DOCTOR']
-    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']
+    write_roles = []  # amounts come from the commission rule; payment goes through settle_payout or a payout batch
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -1181,13 +1183,15 @@ class DoctorCommissionEntryViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def settle_payout(self, request, pk=None):
         comm = self.get_object()
+        if comm.is_settled:
+            return Response({"error": f"Already paid under {comm.settlement_reference}."}, status=status.HTTP_409_CONFLICT)
         comm.is_settled = True
-        comm.settlement_reference = f"IBFT-1LINK-{timezone.now().strftime('%Y%m%d%H%M%S')}"
-        comm.save()
+        comm.settlement_reference = str(request.data.get('reference', '')).strip()[:100] or f"MANUAL-{timezone.now():%Y%m%d%H%M%S}"
+        comm.save(update_fields=['is_settled', 'settlement_reference'])
         log_action(request, 'commission.settle', comm, {'reference': comm.settlement_reference})
         return Response({
             "status": "SUCCESS",
-            "message": f"Commission for {comm.doctor.username} successfully settled via 1Link IBFT.",
+            "message": f"Commission for {comm.doctor.get_full_name() or comm.doctor.username} marked as paid. No bank transfer is sent from here.",
             "reference": comm.settlement_reference
         })
 
