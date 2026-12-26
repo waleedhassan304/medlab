@@ -39,7 +39,7 @@ export function LabUsers({ say }) {
         <button className={btnCls}>Create user</button>
       </form>
       <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b font-semibold"><tr><th className="py-2 px-3">Username</th><th className="py-2 px-3">Name</th><th className="py-2 px-3">Role</th><th className="py-2 px-3">Status</th><th className="py-2 px-3">Actions</th></tr></thead>
-        <tbody className="divide-y">{rows.map((u) => (<tr key={u.id}><td className="py-2 px-3 font-mono font-bold">{u.username}</td><td className="py-2 px-3">{u.first_name} {u.last_name}</td><td className="py-2 px-3">{(ROLES.find(([c]) => c === u.role) || [])[1] || u.role}</td><td className="py-2 px-3">{u.is_active ? 'Active' : 'Inactive'}</td>
+        <tbody className="divide-y">{rows.map((u) => (<tr key={u.id}><td className="py-2 px-3 font-mono font-bold">{u.username}</td><td className="py-2 px-3">{u.first_name} {u.last_name}</td><td className="py-2 px-3">{(ROLES.find(([c]) => c === u.role) || [])[1] || u.role}</td><td className="py-2 px-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${u.is_active ? 'bg-emerald-500/10 text-emerald-700' : 'bg-slate-400/15 text-slate-500'}`}>{u.is_active ? 'Active' : 'Inactive'}</span></td>
           <td className="py-2 px-3 flex gap-2">{u.role !== 'SUPER_ADMIN' && (<><button className={ghostCls} onClick={() => reset(u)}>Reset password</button><button className={ghostCls} onClick={() => toggle(u)}>{u.is_active ? 'Deactivate' : 'Reactivate'}</button></>)}</td></tr>))}</tbody></table>
       <p className="text-xs text-slate-500">New users always belong to your branch. Only a Super Administrator can create another Super Administrator.</p></div>
   );
