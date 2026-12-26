@@ -4,6 +4,7 @@ import {
   changeMyPassword, getMyPreferences, saveMyPreferences, mfaSetup, mfaEnable, mfaDisable, signOutEverywhere,
   getMyProfile, updateMyProfile, setStoredAuthUser, logoutUser
 } from '../../services/api';
+import { getTheme, setTheme } from '../../theme';
 
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-indigo-500';
 const btnCls = 'px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold';
@@ -16,7 +17,7 @@ export default function UniversalAuthGateway() {
   const [me, setMe] = useState(null);
   const [profile, setProfile] = useState({});
   const [pw, setPw] = useState({ current: '', next: '', again: '' });
-  const [prefs, setPrefs] = useState({ worklist_refresh_seconds: 5, high_contrast: false, audio_alerts: true, language: 'en', font_size: 'normal' });
+  const [prefs, setPrefs] = useState({ worklist_refresh_seconds: 5, high_contrast: false, audio_alerts: true, language: 'en', font_size: 'normal', theme: getTheme() });
   const [setup, setSetup] = useState(null);
   const [code, setCode] = useState('');
   const [off, setOff] = useState({ password: '', code: '' });
@@ -25,7 +26,7 @@ export default function UniversalAuthGateway() {
     const p = await getMyProfile();
     if (p.success) { setMe(p.data); setProfile(p.data); }
     const r = await getMyPreferences();
-    if (r.success) setPrefs((x) => ({ ...x, ...r.data }));
+    if (r.success) setPrefs((x) => ({ ...x, ...r.data, theme: getTheme() }));
   };
   useEffect(() => { load(); }, []);
 
@@ -42,6 +43,8 @@ export default function UniversalAuthGateway() {
     r.success ? (setMe(r.data), say(true, 'Profile saved.')) : say(false, r.error);
   };
   const savePrefs = async () => { const r = await saveMyPreferences(prefs); r.success ? say(true, 'Preferences saved.') : say(false, r.error); };
+  // applied and saved at once, so what you see is what is stored
+  const chooseTheme = async (theme) => { setTheme(theme); setPrefs((x) => ({ ...x, theme })); const r = await saveMyPreferences({ theme }); if (!r.success) say(false, r.error); };
   const startMfa = async () => { const r = await mfaSetup(); r.success ? setSetup(r.data) : say(false, r.error); };
   const enableMfa = async () => { const r = await mfaEnable(setup.pending, code); if (r.success) { say(true, 'Two-factor sign-in is on.'); setSetup(null); setCode(''); load(); } else say(false, r.error); };
   const disableMfa = async () => { const r = await mfaDisable(off.password, off.code); if (r.success) { say(true, 'Two-factor sign-in is off.'); setOff({ password: '', code: '' }); load(); } else say(false, r.error); };
@@ -91,6 +94,7 @@ export default function UniversalAuthGateway() {
           <h3 className="font-bold text-sm">Display and alerts</h3>
           <Field label="Worklist refresh"><select className={inputCls} value={prefs.worklist_refresh_seconds} onChange={(e) => setPrefs({ ...prefs, worklist_refresh_seconds: Number(e.target.value) })}><option value={5}>Every 5 seconds</option><option value={30}>Every 30 seconds</option><option value={0}>Manual</option></select></Field>
           <Field label="Language"><select className={inputCls} value={prefs.language} onChange={(e) => setPrefs({ ...prefs, language: e.target.value })}><option value="en">English</option><option value="ur">Urdu</option></select></Field>
+          <Field label="Theme"><select className={inputCls} value={prefs.theme} onChange={(e) => chooseTheme(e.target.value)}><option value="light">Light</option><option value="dark">Dark (night)</option><option value="system">Same as this device</option></select></Field>
           <Field label="Text size"><select className={inputCls} value={prefs.font_size} onChange={(e) => setPrefs({ ...prefs, font_size: e.target.value })}><option value="normal">Normal</option><option value="large">Large</option></select></Field>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!prefs.high_contrast} onChange={(e) => setPrefs({ ...prefs, high_contrast: e.target.checked })} /> High contrast critical colours</label>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!prefs.audio_alerts} onChange={(e) => setPrefs({ ...prefs, audio_alerts: e.target.checked })} /> Sound for incoming STAT samples</label>
