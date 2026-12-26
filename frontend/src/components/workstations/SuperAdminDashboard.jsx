@@ -96,7 +96,7 @@ export default function SuperAdminDashboard() {
     } else if (form.kind === 'password') {
       res = await setUserPassword(v.id, v.password);
     } else if (form.kind === 'profile') {
-      res = await createProfile({ code: v.code, name: v.name, department: v.department, standard_price: v.standard_price || 0, specimen_type: v.specimen_type || 'EDTA Whole Blood', loinc_code: v.loinc_code || null });
+      res = await createProfile({ code: v.code, name: v.name, department: v.department, standard_price: v.standard_price || 0, cost_price: v.cost_price || 0, max_discount_percentage: v.max_discount_percentage, specimen_type: v.specimen_type || 'EDTA Whole Blood', loinc_code: v.loinc_code || null });
       if (res.success) loadBase();
     } else if (form.kind === 'rule') {
       const payload = { doctor: v.doctor, rule_type: v.rule_type || 'PERCENTAGE', percentage_rate: v.percentage_rate || 0, flat_fee_per_profile: v.flat_fee_per_profile || 0, minimum_invoice_threshold: v.minimum_invoice_threshold || 0, is_active: v.is_active !== false };
@@ -163,6 +163,8 @@ export default function SuperAdminDashboard() {
           <Field label="Standard fee (PKR)"><input required type="number" min="0" className={inputCls} value={v.standard_price || ''} onChange={(e) => setVal('standard_price', e.target.value)} /></Field>
           <Field label="Specimen tube"><input className={inputCls} value={v.specimen_type || ''} onChange={(e) => setVal('specimen_type', e.target.value)} placeholder="EDTA Whole Blood" /></Field>
           <Field label="LOINC"><input className={inputCls} value={v.loinc_code || ''} onChange={(e) => setVal('loinc_code', e.target.value)} /></Field>
+          <Field label="Cost to us (PKR)"><input required type="number" min="0" className={inputCls} value={v.cost_price || ''} onChange={(e) => setVal('cost_price', e.target.value)} /></Field>
+          <Field label="Maximum discount (%)"><input required type="number" min="0" max="100" className={inputCls} value={v.max_discount_percentage ?? ''} onChange={(e) => setVal('max_discount_percentage', e.target.value)} /></Field>
         </>)}
         {form.kind === 'rule' && (<>
           <Field label="Doctor"><select required className={inputCls} value={v.doctor || ''} onChange={(e) => setVal('doctor', e.target.value)} disabled={!!v.id}><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.first_name} {d.last_name} ({d.username})</option>)}</select></Field>
@@ -363,7 +365,7 @@ export default function SuperAdminDashboard() {
           </div>
           {pnl && (
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2.5 px-3">Branch</th><th className="py-2.5 px-3 text-right">Gross</th><th className="py-2.5 px-3 text-right">Discounts</th><th className="py-2.5 px-3 text-right">Net billed</th><th className="py-2.5 px-3 text-right">Collected</th><th className="py-2.5 px-3 text-right">Dues</th><th className="py-2.5 px-3 text-right">Commission</th><th className="py-2.5 px-3 text-right">Margin</th></tr></thead>
+              <thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2.5 px-3">Branch</th><th className="py-2.5 px-3 text-right">Gross</th><th className="py-2.5 px-3 text-right">Discounts</th><th className="py-2.5 px-3 text-right">Net billed</th><th className="py-2.5 px-3 text-right">Collected</th><th className="py-2.5 px-3 text-right">Dues</th><th className="py-2.5 px-3 text-right">Test cost</th><th className="py-2.5 px-3 text-right">Doctor commission</th><th className="py-2.5 px-3 text-right">Agent commission</th><th className="py-2.5 px-3 text-right">Expenses</th><th className="py-2.5 px-3 text-right">Net profit</th></tr></thead>
               <tbody className="divide-y text-slate-700 font-mono">
                 {pnl.branches.map((b) => (<tr key={b.branch_id}><td className="py-2.5 px-3 font-sans font-bold">{b.branch_code}</td>{['gross', 'discounts', 'net_billed', 'collected', 'dues', 'test_cost', 'commission', 'agent_commission', 'expenses', 'net_profit'].map((k) => <td key={k} className="py-2.5 px-3 text-right">{Number(b[k]).toLocaleString()}</td>)}</tr>))}
                 <tr className="font-bold bg-slate-50"><td className="py-2.5 px-3 font-sans">Total</td>{['gross', 'discounts', 'net_billed', 'collected', 'dues', 'test_cost', 'commission', 'agent_commission', 'expenses', 'net_profit'].map((k) => <td key={k} className="py-2.5 px-3 text-right">{Number(pnl.totals[k]).toLocaleString()}</td>)}</tr>
