@@ -22,7 +22,7 @@ const Card = ({ label, now, before, higherIsGood = true }) => {
 const Chart = ({ daily }) => {
   const W = 720, H = 180, max = Math.max(1, ...daily.map((d) => Math.max(d.billed, d.collected, d.expenses)));
   const step = (W - 10) / daily.length, bar = Math.max(1, step / 4);
-  const series = [['billed', '#0d9488', 'Billed'], ['collected', '#2563eb', 'Collected'], ['expenses', '#e11d48', 'Expenses']];
+  const series = [['billed', '#14b8a6', 'Billed'], ['collected', '#0e7490', 'Collected'], ['expenses', '#f43f5e', 'Expenses']];
   return (<div><svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Billed, collected and expenses per day">
     {daily.map((d, i) => series.map(([k, colour, name], j) => { const h = Math.max(0, d[k]) / max * (H - 20); return <rect key={`${d.date}-${k}`} x={5 + i * step + j * bar} y={H - 10 - h} width={bar} height={h} fill={colour}><title>{`${d.date} ${name}: ${money(d[k])}`}</title></rect>; }))}
     <line x1="0" x2={W} y1={H - 10} y2={H - 10} stroke="#cbd5e1" /></svg>
