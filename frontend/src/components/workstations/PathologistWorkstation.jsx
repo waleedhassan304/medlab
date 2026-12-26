@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, ListChecks, FileText, PhoneCall, CheckCircle2, AlertTriangle, Save } from 'lucide-react';
 import {
   getPathologistQueue, signOrder, saveNarrative, viewReportPdf, getAnalyteTrend, getCriticalLog,
-  getCriticalResults, notifyCriticalResult
+  getCriticalResults, notifyCriticalResult, returnOrderToBench
 } from '../../services/api';
 
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-rose-500';
@@ -36,10 +36,16 @@ export default function PathologistWorkstation() {
     if (tab === 'critical') loadCrit();
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const open = (row) => { setActive(row); setNarrative(''); setTrend(null); setTab('review'); };
+  const open = (row) => { setActive(row); setNarrative(row.narrative_text || ''); setTrend(null); setTab('review'); };
   const showTrend = async (res) => { const r = await getAnalyteTrend(active.patient_id, res.analyte_id); r.success ? setTrend({ name: res.analyte, ...r.data }) : say(false, r.error); };
   const saveNote = async () => { const r = await saveNarrative(active.order_id, narrative); r.success ? say(true, 'Narrative saved.') : say(false, r.error); };
   const pdf = async () => { const r = await viewReportPdf(active.order_id); if (!r.success) say(false, r.error); };
+  const sendBack = async () => {
+    const reason = window.prompt('Why is this order going back to the bench? (5+ characters)');
+    if (!reason) return;
+    const r = await returnOrderToBench(active.order_id, reason);
+    if (r.success) { say(true, r.data.message); setActive(null); setTab('queue'); loadQueue(); } else say(false, r.error);
+  };
   const confirmSign = async () => {
     const r = await signOrder(signing.order.order_id, signing.password, signing.reason || '');
     if (r.success) { say(true, r.data.message); setSigning(null); setActive(null); setTab('queue'); loadQueue(); }
@@ -83,6 +89,7 @@ export default function PathologistWorkstation() {
             {trend && <div className="text-xs bg-slate-50 p-3 rounded-lg">{trend.name}: {trend.points.length === 0 ? 'no earlier numeric values' : trend.points.map((p) => `${new Date(p.date).toLocaleDateString()} ${p.value}`).join('  |  ')} {trend.drift && <b className="text-amber-700 ml-2">{trend.drift}</b>}</div>}
             <Field label="Pathologist narrative (printed on the report, 5000 characters at most)"><textarea className={inputCls + ' h-24'} maxLength={5000} value={narrative} onChange={(e) => setNarrative(e.target.value)} /></Field>
             <div className="flex gap-2"><button className={ghostCls} onClick={saveNote}><Save className="inline w-3.5 h-3.5 mr-1" />Save narrative</button><button className={ghostCls} onClick={pdf}><FileText className="inline w-3.5 h-3.5 mr-1" />Preview PDF</button>
+              <button className={ghostCls} onClick={sendBack}>Return to bench</button>
               <button className={btnCls} onClick={() => setSigning({ order: active, password: '', reason: '' })}><ShieldCheck className="w-3.5 h-3.5" /> Sign and release</button></div>
           </>)}
         </div>)}
