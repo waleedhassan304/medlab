@@ -321,33 +321,117 @@ class TestAnalyticsView(LabAdminView):
                          'top': rows[:5], 'bottom': rows[-5:][::-1] if len(rows) > 5 else []})
 
 
-def profit_lines(request):
-    """One row per test on every non-cancelled order of the branch in the date range. Cost is the snapshot taken when
-    the order was made. Orders made before costs existed fall back to the test's current cost (cost_known False)."""
-    from apps.finance.models import AgentCommissionEntry
-    b = resolve_branch(request)
+def order_lines(o):
+    """Money lines of one order, one per test. `charged` is scaled to what the invoice really bills, so bill-level
+    discounts, refunds and corporate discounts reduce profit. Cost is the snapshot taken when the order was made."""
+    items = {str(i.get('profile_id') or i.get('id')): i for i in (o.order_items_json or []) if isinstance(i, dict)}
+    lines = []
+    for p in o.profiles.all():
+        item = items.get(str(p.id), {})
+        gross = Decimal(str(item.get('standard_price', p.standard_price) or p.standard_price))
+        charged = Decimal(str(item.get('net_price', gross) if item.get('net_price') is not None else gross))
+        snap = item.get('cost_price')
+        cost = Decimal(str(snap)) if snap is not None else p.cost_price
+        lines.append({'order': o, 'profile': p, 'gross': gross, 'charged': charged, 'cost': cost, 'cost_known': snap is not None or p.cost_price > 0})
+    invoice = getattr(o, 'invoice', None)
+    total = sum((ln['charged'] for ln in lines), ZERO)
+    if invoice and total > 0 and invoice.net_amount != total:
+        for ln in lines:
+            ln['charged'] = (ln['charged'] * invoice.net_amount / total).quantize(Decimal('0.01'))
+    return lines
+
+
+def date_range(request):
     today = timezone.localdate()
     d_from = parse_date(request.query_params.get('from'), today.replace(day=1))
     d_to = parse_date(request.query_params.get('to'), today)
+    if not 0 <= (d_to - d_from).days <= 366:
+        raise ValidationError({'error': 'Choose a range of at most one year, with the start before the end.'})
+    return d_from, d_to
+
+
+def profit_lines(request):
+    """Money lines of every non-cancelled order of the branch in the date range."""
+    from apps.finance.models import AgentCommissionEntry
+    b = resolve_branch(request)
+    d_from, d_to = date_range(request)
     orders = DiagnosticOrder.objects.filter(branch=b, created_at__date__range=(d_from, d_to)).exclude(status=OrderStatus.CANCELLED)
     if request.query_params.get('completed') in ('1', 'true'):
         orders = orders.filter(status=OrderStatus.DELIVERED)
-    orders = orders.select_related('patient').prefetch_related('profiles')
-    lines = []
-    for o in orders:
-        items = {str(i.get('profile_id') or i.get('id')): i for i in (o.order_items_json or []) if isinstance(i, dict)}
-        for p in o.profiles.all():
-            item = items.get(str(p.id), {})
-            gross = Decimal(str(item.get('standard_price', p.standard_price) or p.standard_price))
-            charged = Decimal(str(item.get('net_price', gross) if item.get('net_price') is not None else gross))
-            snap = item.get('cost_price')
-            cost = Decimal(str(snap)) if snap is not None else p.cost_price
-            lines.append({'order': o, 'profile': p, 'gross': gross, 'charged': charged, 'cost': cost, 'cost_known': snap is not None or p.cost_price > 0})
+    orders = orders.select_related('patient', 'invoice').prefetch_related('profiles')
+    lines = [ln for o in orders for ln in order_lines(o)]
     return b, d_from, d_to, orders, lines, AgentCommissionEntry
+
+
+def csv_safe(value):
+    """Stop spreadsheet programs from running a cell as a formula."""
+    text = str(value)
+    return "'" + text if text[:1] in ('=', '+', '-', '@') else text
+
+
+def period_figures(branch, d_from, d_to):
+    from apps.finance.models import AgentCommissionEntry, Expense
+    orders = (DiagnosticOrder.objects.filter(branch=branch, created_at__date__range=(d_from, d_to)).exclude(status=OrderStatus.CANCELLED)
+              .select_related('invoice').prefetch_related('profiles'))
+    days = {d_from + datetime.timedelta(n): {'billed': ZERO, 'collected': ZERO, 'expenses': ZERO} for n in range((d_to - d_from).days + 1)}
+    billed = cost = ZERO
+    for o in orders:
+        for ln in order_lines(o):
+            billed += ln['charged']
+            cost += ln['cost']
+            days[timezone.localtime(o.created_at).date()]['billed'] += ln['charged']
+    payments = list(Payment.objects.filter(invoice__branch=branch, created_at__date__range=(d_from, d_to))
+                    .select_related('invoice__patient').order_by('-created_at'))
+    methods, refunds = {}, ZERO
+    for p in payments:
+        days[timezone.localtime(p.created_at).date()]['collected'] += p.amount
+        methods[p.payment_method] = methods.get(p.payment_method, ZERO) + p.amount
+        refunds += -p.amount if p.amount < 0 else ZERO
+    expenses = ZERO
+    for e in Expense.objects.filter(branch=branch, spent_on__range=(d_from, d_to)):
+        days[e.spent_on]['expenses'] += e.amount
+        expenses += e.amount
+    commissions = (DoctorCommissionEntry.objects.filter(invoice__branch=branch, created_at__date__range=(d_from, d_to)).aggregate(s=models.Sum('commission_earned'))['s'] or ZERO) \
+        + (AgentCommissionEntry.objects.filter(order__branch=branch, created_at__date__range=(d_from, d_to)).aggregate(s=models.Sum('commission_earned'))['s'] or ZERO)
+    totals = {'billed': billed, 'collected': sum((p.amount for p in payments), ZERO), 'refunds': refunds, 'test_cost': cost,
+              'commissions': commissions, 'expenses': expenses, 'net_profit': billed - cost - commissions - expenses}
+    return {k: float(v) for k, v in totals.items()}, days, methods, payments
+
+
+class FinanceReportView(APIView):
+    """Trends and daybook: totals with the previous period, daily figures, money by method and every payment."""
+    permission_classes = [permissions.IsAuthenticated, RoleAccess]
+    read_roles = MONEY_ROLES
+    write_roles = []
+
+    def get(self, request):
+        b = resolve_branch(request)
+        d_from, d_to = date_range(request)
+        totals, days, methods, payments = period_figures(b, d_from, d_to)
+        rows = [{'at': timezone.localtime(p.created_at).strftime('%Y-%m-%d %H:%M'), 'invoice_number': p.invoice.invoice_number,
+                 'patient': p.invoice.patient.full_name, 'method': p.payment_method, 'amount': float(p.amount),
+                 'reference': p.transaction_reference or ''} for p in payments]
+        if request.query_params.get('export') == 'csv':
+            resp = HttpResponse(content_type='text/csv')
+            resp['Content-Disposition'] = f'attachment; filename="daybook-{b.code}-{d_from}-{d_to}.csv"'
+            w = csv.writer(resp)
+            w.writerow(['date_time', 'invoice', 'patient', 'method', 'amount', 'reference'])
+            for r in rows:
+                w.writerow([r['at'], r['invoice_number'], csv_safe(r['patient']), r['method'], r['amount'], csv_safe(r['reference'])])
+            log_action(request, 'finance.daybook_export', b, {'from': str(d_from), 'to': str(d_to)})
+            return resp
+        span = d_to - d_from + datetime.timedelta(days=1)
+        previous = period_figures(b, d_from - span, d_to - span)[0]
+        return Response({'from': d_from, 'to': d_to, 'totals': totals, 'previous': previous,
+                         'daily': [{'date': d, **{k: float(v) for k, v in day.items()}} for d, day in sorted(days.items())],
+                         'methods': {k: float(v) for k, v in methods.items()},
+                         'transactions': rows[:200], 'transaction_count': len(rows)})  # shortcut: newest 200 on screen, the CSV has all
 
 
 class TestProfitView(LabAdminView):
     """Overview: tests done, what they cost, what was charged and the profit, per test and in total."""
+    read_roles = MONEY_ROLES
+
     def get(self, request):
         from apps.finance.models import Expense
         b, d_from, d_to, orders, lines, _agent = profit_lines(request)
@@ -377,6 +461,8 @@ class TestProfitView(LabAdminView):
 
 class TestProfitOrdersView(LabAdminView):
     """Every order that contains one test, with its cost, charge and profit."""
+    read_roles = MONEY_ROLES
+
     def get(self, request, profile_id):
         b, d_from, d_to, orders, lines, _agent = profit_lines(request)
         rows = []
