@@ -19,7 +19,7 @@ DERIVED = {
 
 def apply_derived(order):
     """Fill derived rows whose inputs are all entered. Returns the rows that were updated."""
-    rows = list(Result.objects.filter(specimen__order=order).select_related('analyte', 'specimen'))
+    rows = list(Result.objects.filter(specimen__order=order).exclude(specimen__status=SpecimenStatus.REJECTED).select_related('analyte', 'specimen'))
     values = {r.analyte.code: r.numeric_value for r in rows if r.numeric_value is not None and r.analyte.code not in DERIVED}
     updated = []
     for r in rows:
@@ -58,7 +58,7 @@ def maybe_auto_verify(order):
     profiles = list(order.profiles.all())
     if not profiles or not all(p.is_auto_verify for p in profiles):
         return False
-    rows = list(Result.objects.filter(specimen__order=order))
+    rows = list(Result.objects.filter(specimen__order=order).exclude(specimen__status=SpecimenStatus.REJECTED))
     if not rows or any(not (r.measured_value or '').strip() for r in rows):
         return False
     if any(r.is_abnormal or r.is_critical_high or r.is_critical_low or r.delta_flag for r in rows):
