@@ -15,9 +15,9 @@ Style: **minimal, futuristic, glass.** A calm clinical tool first: staff read re
 | Token | Value | Use |
 |---|---|---|
 | `--bg-base` | `#eef3f8` | Page base under the aurora |
-| `--aurora` | 3 radial gradients: teal `#5eead4` 35%, sky `#93c5fd` 35%, violet `#c4b5fd` 30%, all at 0.35–0.45 alpha | Background light |
+| `--aurora` | 5 radial gradients: teal, blue, cyan (centre), violet, pink, at 0.28–0.55 alpha | Background light behind every pane |
 | `--grid` | 1px lines `rgba(15,23,42,0.035)` every 32px | Background texture |
-| `--glass` | `rgba(255,255,255,0.62)` | Cards, header, menus |
+| `--glass` | `rgba(255,255,255,0.5)` plus `--sheen` (diagonal white gradient 0.6 to 0.12) | Cards, header, menus |
 | `--glass-strong` | `rgba(255,255,255,0.86)` | Modals, dialogs, dropdowns |
 | `--glass-soft` | `rgba(248,250,252,0.55)` | Table headers, sub-panels (`bg-slate-50`) |
 | `--glass-border` | `rgba(255,255,255,0.7)` outer, `rgba(15,23,42,0.08)` hairline | Pane edges |
@@ -34,7 +34,11 @@ Style: **minimal, futuristic, glass.** A calm clinical tool first: staff read re
 
 - **Shell.** Dark glass sidebar (left), translucent glass header with a hairline bottom edge, content scrolls over the aurora. Brand mark uses the accent gradient.
 - **Side navigation.** Text items on dark glass. Active item: accent gradient, white text, accent glow. Hover: 6% white wash.
-- **Card / pane.** `--glass` + blur + hairline border + top highlight + soft shadow, radius 14px. Padding unchanged.
+- **Card / pane.** `--glass` + `--sheen` + blur + light border + top highlight + soft shadow, radius 14px. Padding unchanged.
+- **Stat tile** (`p-4` pane). Thin cyan light line on the top edge, 2px lift on hover. Neutral numbers use a dark-to-cyan gradient; semantic colours (rose, amber, emerald) stay solid.
+- **Section title.** Short accent bar before the title.
+- **Status pill.** Fully rounded.
+- **Coloured button.** Glossy top-left sheen and a glow in the button's own colour.
 - **Table.** No vertical rules. Header row on `--glass-soft`, uppercase small labels. Row dividers at 6% slate. Row hover: 40% white wash.
 - **Inputs.** 70% white glass, hairline border, 10px radius. Focus: 2px accent ring at 35% alpha, no layout shift.
 - **Buttons.** Primary keeps its role colour, gains a soft glow and a 1px lift on hover. Ghost buttons become glass.
