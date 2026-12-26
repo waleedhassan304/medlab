@@ -16,8 +16,8 @@ Demo logins (password `MedLab2026!`): admin, labadmin, pathologist, technologist
 | What | Command |
 |---|---|
 | Django unit and API tests (169, add `apps.clinical.test_hardening`) | `docker compose exec web python manage.py test apps.accounts.test_permissions apps.accounts.test_auth apps.shifts.test_rules apps.finance.test_finance apps.finance.test_frontdesk apps.finance.test_b2b_commission apps.compliance.test_westgard apps.clinical.test_bench apps.clinical.test_clinician apps.clinical.test_patient apps.clinical.test_public_sync` |
-| Live lifecycle across all roles (38 checks, cleans up after itself) | `python tests/e2e_lifecycle.py` (needs `pip install requests`) |
-python tests/e2e_finance_lab.py   # money and lab flows: dues, refunds, expenses, cash close, commissions, payouts, agents, reject and redraw, return to bench (69 checks)
+| Live lifecycle across all roles (39 checks, cleans up after itself) | `python tests/e2e_lifecycle.py` (needs `pip install requests`) |
+| Live money and lab flows: dues, refunds, expenses, cash close, commissions, payouts, agents, reject and redraw, return to bench (69 checks, cleans up) | `python tests/e2e_finance_lab.py` |
 | Browser click-through in Chrome (every role, every workstation tab) | `cd tests/ui; npm install; npm run smoke` |
 | Browser form tests (12 scenarios incl. signing, cash close, B2B payment, QC, rider visit; need docker compose for cleanup) | `cd tests/ui; npm run forms` |
 | Migrations match models | `docker compose exec web python manage.py makemigrations --check --dry-run` |
