@@ -16,6 +16,7 @@ import {
 import ComplianceHub from './ComplianceHub';
 import FinanceOps from './FinanceOps';
 import TestProfit from './TestProfit';
+import FinanceAnalytics from './FinanceAnalytics';
 import { LabUsers, LabCatalog } from './LabAdminCatalogUsers';
 const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-sky-500';
 const btnCls = 'px-3 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5';
@@ -236,9 +237,10 @@ export default function LabAdminDashboard() {
       )}
 
       {tab === 'money' && (
-        <div role="tablist" className="flex flex-wrap gap-2">{[['dues', 'Dues'], ['commissions', 'Commissions and payouts'], ['reconciliation', 'Cash reconciliation'], ['finance_ops', 'Expenses, refunds and agents']].map(([id, label]) => (
+        <div role="tablist" className="flex flex-wrap gap-2">{[['trends', 'Trends and daybook'], ['dues', 'Dues'], ['commissions', 'Commissions and payouts'], ['reconciliation', 'Cash reconciliation'], ['finance_ops', 'Expenses, refunds and agents']].map(([id, label]) => (
           <button key={id} role="tab" aria-selected={moneyTab === id} onClick={() => setMoneyTab(id)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${moneyTab === id ? 'bg-sky-700 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}>{label}</button>))}</div>
       )}
+      {sec('trends') && <FinanceAnalytics say={say} />}
       {sec('reconciliation') && rec && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex items-end gap-3 border-b pb-3">
