@@ -57,7 +57,7 @@ class DoctorDashboardView(DoctorView):
         month = orders.filter(created_at__date__gte=month_start(today))
         crit = Result.objects.filter(specimen__order__referring_doctor=request.user).filter(
             models.Q(is_critical_high=True) | models.Q(is_critical_low=True)).filter(created_at__date__gte=today - datetime.timedelta(days=30))
-        com = DoctorCommissionEntry.objects.filter(doctor=request.user, created_at__date__gte=month_start(today))
+        com = DoctorCommissionEntry.objects.filter(doctor=request.user, order__status=OrderStatus.DELIVERED, created_at__date__gte=month_start(today))
         earned = com.aggregate(s=models.Sum('commission_earned'))['s'] or ZERO
         pending = com.filter(is_settled=False).aggregate(s=models.Sum('commission_earned'))['s'] or ZERO
         return Response({
@@ -85,7 +85,8 @@ class DoctorRosterView(DoctorView):
             rows.append({'order_id': o.id, 'order_number': o.order_number, 'patient_id': o.patient_id, 'patient': o.patient.full_name,
                          'mr_number': o.patient.mr_number, 'ordered_at': o.created_at, 'status': o.status, 'priority': o.priority,
                          'tests': [p.name for p in o.profiles.all()], 'report_ready': o.status == OrderStatus.DELIVERED,
-                         'abnormal': sum(1 for r in results if r.is_abnormal), 'critical': sum(1 for r in results if r.is_critical_high or r.is_critical_low)})
+                         'abnormal': sum(1 for r in results if r.is_abnormal) if o.status == OrderStatus.DELIVERED else 0,
+                         'critical': sum(1 for r in results if r.is_critical_high or r.is_critical_low) if o.status == OrderStatus.DELIVERED else 0})
         return Response(rows)
 
 
@@ -97,7 +98,7 @@ class DoctorAnalyticsView(DoctorView):
         since = month_start(timezone.localdate()) - datetime.timedelta(days=150)
         monthly = orders.filter(created_at__date__gte=since).annotate(m=TruncMonth('created_at')).values('m').annotate(n=models.Count('id')).order_by('m')
         top = orders.values('profiles__name').exclude(profiles__name__isnull=True).annotate(n=models.Count('id')).order_by('-n')[:5]
-        res = Result.objects.filter(specimen__order__referring_doctor=request.user)
+        res = Result.objects.filter(specimen__order__referring_doctor=request.user, specimen__order__status=OrderStatus.DELIVERED).exclude(specimen__status='REJECTED').exclude(measured_value='')
         total = res.count()
         abn = res.filter(is_abnormal=True).count()
         return Response({
@@ -150,7 +151,7 @@ class CommissionStatementView(DoctorView):
         except ValueError:
             raise ValidationError({'month': 'Use YYYY-MM.'})
         end = (start.replace(day=28) + datetime.timedelta(days=4)).replace(day=1)
-        entries = DoctorCommissionEntry.objects.filter(doctor=request.user, created_at__date__gte=start, created_at__date__lt=end).select_related('order').order_by('created_at')
+        entries = DoctorCommissionEntry.objects.filter(doctor=request.user, order__status=OrderStatus.DELIVERED, created_at__date__gte=start, created_at__date__lt=end).select_related('order').order_by('created_at')
         buf = io.BytesIO()
         doc = SimpleDocTemplate(buf, pagesize=A4)
         st = getSampleStyleSheet()
