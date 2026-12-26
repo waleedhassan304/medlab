@@ -29,6 +29,7 @@ Style: **minimal, futuristic, glass.** A calm clinical tool first: staff read re
 | `--accent-glow` | `0 6px 20px -6px rgba(6,182,212,0.55)` | Active nav, primary buttons |
 | Radius | 14px cards, 10px controls, 999px badges | |
 | Type | System UI stack (Inter / Segoe UI / Roboto), `font-variant-numeric: tabular-nums`, labels uppercase with 0.04em tracking | |
+| Numbers | Stat values 1.65rem weight 700, solid near-black (semantic colours kept). Money, codes and table figures use the UI font with tabular numerals at weight 600; no monospace face | |
 
 ## 3. Components
 
