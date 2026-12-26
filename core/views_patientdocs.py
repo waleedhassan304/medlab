@@ -32,7 +32,7 @@ class PatientInvoicesView(PatientView):
     def get(self, request):
         p = self.me(request)
         rows = []
-        for i in Invoice.objects.filter(patient=p).select_related('order').prefetch_related('payments').order_by('-created_at')[:100]:
+        for i in Invoice.objects.filter(patient=p).exclude(order__status='CANCELLED').select_related('order').prefetch_related('payments').order_by('-created_at')[:100]:
             rows.append({'invoice_number': i.invoice_number, 'order_number': i.order.order_number, 'date': i.created_at.date(), 'gross': float(i.gross_amount),
                          'discount': float(i.discount_amount), 'net': float(i.net_amount), 'paid': float(i.paid_amount), 'dues': float(i.dues_amount),
                          'corporate_claim': bool(i.corporate_client_id),
