@@ -81,7 +81,7 @@ class DoctorRosterView(DoctorView):
             qs = qs.filter(models.Q(patient__full_name__icontains=q) | models.Q(patient__mr_number__icontains=q) | models.Q(order_number__icontains=q))
         rows = []
         for o in qs[:200]:
-            results = [r for s in o.specimens.all() for r in s.results.all()]
+            results = [r for s in o.specimens.all() if s.status != 'REJECTED' for r in s.results.all()]
             rows.append({'order_id': o.id, 'order_number': o.order_number, 'patient_id': o.patient_id, 'patient': o.patient.full_name,
                          'mr_number': o.patient.mr_number, 'ordered_at': o.created_at, 'status': o.status, 'priority': o.priority,
                          'tests': [p.name for p in o.profiles.all()], 'report_ready': o.status == OrderStatus.DELIVERED,
@@ -184,13 +184,13 @@ class PathologistQueueView(APIView):
         pr = {'STAT': 0, 'URGENT': 1, 'ROUTINE': 2}
         rows = []
         for o in qs:
-            results = [r for s in o.specimens.all() for r in s.results.all()]
+            results = [r for s in o.specimens.all() if s.status != 'REJECTED' for r in s.results.all()]
             crit = [r for r in results if r.is_critical_high or r.is_critical_low]
             unnotified = [r for r in crit if not r.critical_notifications.exists()]
             cat = 'CRITICAL_HOLD' if unnotified else ('DELTA' if any(r.delta_flag for r in results) else 'ROUTINE')
             rows.append({'order_id': o.id, 'order_number': o.order_number, 'priority': o.priority, 'category': cat, 'patient': o.patient.full_name,
                          'mr_number': o.patient.mr_number, 'age': o.patient.age_years, 'sex': o.patient.gender, 'tests': [p.name for p in o.profiles.all()],
-                         'narrative': bool(o.narrative_report), 'assigned_pathologist': name_of(o.assigned_pathologist), 'mine': o.assigned_pathologist_id == request.user.id,
+                         'narrative': bool(o.narrative_report), 'narrative_text': o.narrative_report, 'assigned_pathologist': name_of(o.assigned_pathologist), 'mine': o.assigned_pathologist_id == request.user.id,
                          'critical_results': [{'id': r.id, 'analyte': r.analyte.name, 'value': r.measured_value, 'unit': r.unit, 'notified': r.critical_notifications.exists()} for r in crit],
                          'results': [{'id': r.id, 'analyte_id': r.analyte_id, 'analyte': r.analyte.name, 'value': r.measured_value, 'unit': r.unit, 'range': r.reference_range_display,
                                       'abnormal': r.is_abnormal, 'critical': r.is_critical_high or r.is_critical_low, 'delta': r.delta_flag, 'previous': r.delta_previous_value} for r in results],
