@@ -28,7 +28,7 @@ const Item = ({ it, active, onSelect, depth }) => {
   const Icon = it.Icon;
   return (
     <button onClick={() => onSelect(it.id)} aria-current={active ? 'page' : undefined}
-      className={`w-full flex items-center gap-2.5 py-2 rounded-lg transition-colors text-left text-xs ${depth ? 'pl-8 pr-3' : 'px-3'} ${active ? 'bg-teal-600 text-white font-semibold shadow-sm' : 'hover:bg-slate-800 text-slate-300'}`}>
+      className={`w-full flex items-center gap-2.5 py-2 rounded-lg transition-colors text-left text-xs ${depth ? 'pl-8 pr-3' : 'px-3'} nav-item ${active ? 'font-semibold' : ''}`}>
       {Icon && <Icon className="w-4 h-4 flex-shrink-0" />}
       <span className="truncate">{it.label.replace(PAGE_PREFIX, '')}</span>
     </button>
