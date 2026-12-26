@@ -31,6 +31,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.clinical import result_rules
 from apps.clinical.numbering import create_numbered_order
 from apps.shifts.assignment import assign_order
+from core.views_labadmin import order_lines, parse_date
 from apps.clinical.custody import record_event
 from apps.compliance.equipment import calibration_lock
 from apps.clinical.derived import DERIVED, apply_derived, maybe_auto_verify
@@ -1457,7 +1458,16 @@ class ConsolidatedPnLView(APIView):
         com = DoctorCommissionEntry.objects.all()
         exp = Expense.objects.all()
         agt = AgentCommissionEntry.objects.all()
-        d_from, d_to = request.query_params.get('from'), request.query_params.get('to')
+        d_from = parse_date(request.query_params.get('from'))
+        d_to = parse_date(request.query_params.get('to'))
+        orders = DiagnosticOrder.objects.exclude(status=OrderStatus.CANCELLED).select_related('invoice').prefetch_related('profiles')
+        if d_from:
+            orders = orders.filter(created_at__date__gte=d_from)
+        if d_to:
+            orders = orders.filter(created_at__date__lte=d_to)
+        test_cost = {}
+        for o in orders:
+            test_cost[o.branch_id] = test_cost.get(o.branch_id, Decimal('0.00')) + sum((ln['cost'] for ln in order_lines(o)), Decimal('0.00'))
         if d_from:
             inv, com = inv.filter(created_at__date__gte=d_from), com.filter(created_at__date__gte=d_from)
             exp, agt = exp.filter(spent_on__gte=d_from), agt.filter(created_at__date__gte=d_from)
@@ -1474,14 +1484,15 @@ class ConsolidatedPnLView(APIView):
             net = i['net'] or zero
             ex = exp.filter(branch=b).aggregate(s=models.Sum('amount'))['s'] or zero
             ag = agt.filter(order__branch=b).aggregate(s=models.Sum('commission_earned'))['s'] or zero
+            tc = test_cost.get(b.id, zero)
             rows.append({
                 'branch_id': b.id, 'branch_code': b.code, 'branch_name': b.name,
                 'gross': float(i['gross'] or zero), 'discounts': float(i['disc'] or zero),
                 'net_billed': float(net), 'collected': float(i['paid'] or zero), 'dues': float(i['dues'] or zero),
-                'commission': float(c), 'agent_commission': float(ag), 'expenses': float(ex),
-                'operating_margin': float(net - c - ag), 'net_profit': float(net - c - ag - ex),
+                'commission': float(c), 'agent_commission': float(ag), 'expenses': float(ex), 'test_cost': float(tc),
+                'operating_margin': float(net - c - ag), 'net_profit': float(net - tc - c - ag - ex),
             })
-        totals = {k: round(sum(r[k] for r in rows), 2) for k in ('gross', 'discounts', 'net_billed', 'collected', 'dues', 'commission', 'agent_commission', 'expenses', 'operating_margin', 'net_profit')}
+        totals = {k: round(sum(r[k] for r in rows), 2) for k in ('gross', 'discounts', 'net_billed', 'collected', 'dues', 'commission', 'agent_commission', 'expenses', 'test_cost', 'operating_margin', 'net_profit')}
         return Response({'from': d_from, 'to': d_to, 'branches': rows, 'totals': totals})
 
 
