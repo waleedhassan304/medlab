@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from apps.clinical.custody import record_event
 from apps.accounts.permissions import RoleAccess, is_super
 from apps.branches.models import Branch
 from apps.catalog.models import Department, Profile, ReferenceInterval
@@ -110,7 +111,7 @@ class PatientDashboardView(PatientView):
     def get(self, request):
         p = self.me(request)
         released = DiagnosticOrder.objects.filter(patient=p, status=OrderStatus.DELIVERED)
-        flagged = Result.objects.filter(specimen__order__in=released).filter(models.Q(is_abnormal=True) | models.Q(is_critical_high=True) | models.Q(is_critical_low=True)).count()
+        flagged = Result.objects.filter(specimen__order__in=released).exclude(specimen__status=SpecimenStatus.REJECTED).filter(models.Q(is_abnormal=True) | models.Q(is_critical_high=True) | models.Q(is_critical_low=True)).count()
         nxt = HomeCollectionRequest.objects.filter(patient=p, status__in=ACTIVE, scheduled_slot__gte=timezone.now() - datetime.timedelta(hours=2)).order_by('scheduled_slot').first()
         return Response({'name': p.full_name, 'mr_number': p.mr_number, 'reports_available': released.count(), 'flagged_results': flagged,
                          'orders_in_progress': DiagnosticOrder.objects.filter(patient=p).exclude(status__in=[OrderStatus.DELIVERED, OrderStatus.CANCELLED]).count(),
@@ -135,7 +136,7 @@ class SlotsView(PatientView):
         for h in range(FIRST_HOUR, LAST_HOUR + 1):
             start = aware(datetime.datetime.combine(day, datetime.time(h)))
             booked = HomeCollectionRequest.objects.filter(branch=branch, scheduled_slot__gte=start, scheduled_slot__lt=start + datetime.timedelta(hours=1)).exclude(status='CANCELLED').count()
-            rows.append({'hour': h, 'slot': start, 'available': max(SLOT_CAPACITY - booked, 0), 'bookable': start > timezone.now() + datetime.timedelta(hours=2)})
+            rows.append({'hour': h, 'slot': start, 'available': max(SLOT_CAPACITY - booked, 0), 'bookable': timezone.now() + datetime.timedelta(hours=2) < start <= timezone.now() + datetime.timedelta(days=14)})
         return Response(rows)
 
 
@@ -170,10 +171,11 @@ class BookingsView(PatientView):
         slot = aware(slot)
         local = timezone.localtime(slot)
         now = timezone.now()
-        if local.minute or not FIRST_HOUR <= local.hour <= LAST_HOUR or slot < now + datetime.timedelta(hours=2) or slot > now + datetime.timedelta(days=14):
+        if local.minute or local.second or local.microsecond or not FIRST_HOUR <= local.hour <= LAST_HOUR or slot < now + datetime.timedelta(hours=2) or slot > now + datetime.timedelta(days=14):
             raise ValidationError({'slot': f'Pick a whole hour between {FIRST_HOUR}:00 and {LAST_HOUR}:00, from 2 hours to 14 days ahead.'})
         branch = p.registered_branch or Branch.objects.order_by('id').first()
-        taken = HomeCollectionRequest.objects.select_for_update().filter(branch=branch, scheduled_slot=slot).exclude(status='CANCELLED').count()
+        Branch.objects.select_for_update().filter(pk=branch.pk).first()  # one booking at a time per branch, so the count holds
+        taken = HomeCollectionRequest.objects.filter(branch=branch, scheduled_slot__gte=slot, scheduled_slot__lt=slot + datetime.timedelta(hours=1)).exclude(status='CANCELLED').count()
         if taken >= SLOT_CAPACITY:
             return Response({'error': 'That slot is full. Choose another time.', 'code': 'SLOT_FULL'}, status=status.HTTP_409_CONFLICT)
         tests_total = sum((pr.standard_price for pr in profiles), Decimal('0.00'))
@@ -270,7 +272,7 @@ class BiomarkersView(PatientView):
 
     def get(self, request):
         p = self.me(request)
-        rows = Result.objects.filter(specimen__order__patient=p, specimen__order__status=OrderStatus.DELIVERED, numeric_value__isnull=False).select_related('analyte').order_by('created_at')
+        rows = Result.objects.filter(specimen__order__patient=p, specimen__order__status=OrderStatus.DELIVERED, numeric_value__isnull=False).exclude(specimen__status=SpecimenStatus.REJECTED).select_related('analyte').order_by('created_at')
         series = {}
         for r in rows:
             series.setdefault(r.analyte, []).append(r)
@@ -348,7 +350,7 @@ class PhlebotomistTodayView(PhlebotomistView):
     def get(self, request):
         today = timezone.localdate()
         qs = HomeCollectionRequest.objects.filter(phlebotomist=request.user, scheduled_slot__date=today).exclude(status='CANCELLED').select_related('order', 'patient').order_by('scheduled_slot')
-        rows = [{**visit_row(v), 'patient': v.patient.full_name, 'age': v.patient.age_years, 'sex': v.patient.gender,
+        rows = [{**visit_row(v), 'patient': v.patient.full_name, 'phone': v.patient.phone_number, 'age': v.patient.age_years, 'sex': v.patient.gender,
                  'tubes': [s.barcode for s in v.order.specimens.filter(status=SpecimenStatus.PENDING_DRAW)] if v.order else []} for v in qs]
         return Response({'assigned': len(rows), 'completed': sum(1 for r in rows if r['status'] == 'COLLECTED'), 'pending': sum(1 for r in rows if r['status'] != 'COLLECTED'), 'visits': rows})
 
@@ -377,7 +379,7 @@ class VisitActionView(PhlebotomistView):
             return Response({'status': 'SUCCESS'})
         elif act == 'collect' and v.status == 'ARRIVED':
             return self.collect(request, v)
-        elif act == 'fail' and v.status in ('EN_ROUTE', 'ARRIVED'):
+        elif act == 'fail' and v.status in ('ASSIGNED', 'EN_ROUTE', 'ARRIVED'):
             reason = str(d.get('reason', '')).strip()
             if len(reason) < 5:
                 raise ValidationError({'reason': 'Give the reason (5+ characters).'})
@@ -411,7 +413,10 @@ class VisitActionView(PhlebotomistView):
         except Exception:
             raise ValidationError({'temperature': 'Transport bag temperature in Celsius is required.'})
         now = timezone.now()
+        drawn = list(tubes)
         tubes.update(status=SpecimenStatus.COLLECTED, collected_at=now, collector=request.user)
+        for s in drawn:
+            record_event(s, 'COLLECTED', request.user, note=f'Home visit {v.id}, bag {temp} C')
         v.order.status = OrderStatus.COLLECTED
         v.order.save(update_fields=['status'])
         v.status = 'COLLECTED'
