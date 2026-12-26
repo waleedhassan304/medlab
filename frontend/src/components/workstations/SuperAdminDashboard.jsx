@@ -365,8 +365,8 @@ export default function SuperAdminDashboard() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2.5 px-3">Branch</th><th className="py-2.5 px-3 text-right">Gross</th><th className="py-2.5 px-3 text-right">Discounts</th><th className="py-2.5 px-3 text-right">Net billed</th><th className="py-2.5 px-3 text-right">Collected</th><th className="py-2.5 px-3 text-right">Dues</th><th className="py-2.5 px-3 text-right">Commission</th><th className="py-2.5 px-3 text-right">Margin</th></tr></thead>
               <tbody className="divide-y text-slate-700 font-mono">
-                {pnl.branches.map((b) => (<tr key={b.branch_id}><td className="py-2.5 px-3 font-sans font-bold">{b.branch_code}</td>{['gross', 'discounts', 'net_billed', 'collected', 'dues', 'commission', 'operating_margin'].map((k) => <td key={k} className="py-2.5 px-3 text-right">{Number(b[k]).toLocaleString()}</td>)}</tr>))}
-                <tr className="font-bold bg-slate-50"><td className="py-2.5 px-3 font-sans">Total</td>{['gross', 'discounts', 'net_billed', 'collected', 'dues', 'commission', 'operating_margin'].map((k) => <td key={k} className="py-2.5 px-3 text-right">{Number(pnl.totals[k]).toLocaleString()}</td>)}</tr>
+                {pnl.branches.map((b) => (<tr key={b.branch_id}><td className="py-2.5 px-3 font-sans font-bold">{b.branch_code}</td>{['gross', 'discounts', 'net_billed', 'collected', 'dues', 'test_cost', 'commission', 'agent_commission', 'expenses', 'net_profit'].map((k) => <td key={k} className="py-2.5 px-3 text-right">{Number(b[k]).toLocaleString()}</td>)}</tr>))}
+                <tr className="font-bold bg-slate-50"><td className="py-2.5 px-3 font-sans">Total</td>{['gross', 'discounts', 'net_billed', 'collected', 'dues', 'test_cost', 'commission', 'agent_commission', 'expenses', 'net_profit'].map((k) => <td key={k} className="py-2.5 px-3 text-right">{Number(pnl.totals[k]).toLocaleString()}</td>)}</tr>
               </tbody>
             </table>
           )}
