@@ -125,6 +125,16 @@ class DiagnosticOrderSerializer(serializers.ModelSerializer):
     invoice = InvoiceSerializer(read_only=True)
     profiles_details = ProfileSerializer(source='profiles', many=True, read_only=True)
 
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        request = self.context.get('request')
+        if request is not None and getattr(request.user, 'role', None) == 'RECEPTIONIST' and obj.status != 'DELIVERED':
+            for sp in data['specimens']:  # unreleased results are not for the front desk
+                for r in sp['results']:
+                    r.update(measured_value='', numeric_value=None, is_abnormal=False, is_critical_high=False,
+                             is_critical_low=False, delta_flag=False, delta_previous_value=None)
+        return data
+
     def get_assignment_history(self, obj):
         rows = AuditLog.objects.filter(action='order.reassigned', entity_type='DiagnosticOrder', entity_id=str(obj.pk)).order_by('created_at')
         return [{'at': r.created_at, 'role': r.detail.get('field', '').replace('assigned_', ''), 'from': r.detail.get('from'), 'to': r.detail.get('to')} for r in rows]
