@@ -15,7 +15,7 @@ Style: **minimal, futuristic, glass.** A calm clinical tool first: staff read re
 | Token | Value | Use |
 |---|---|---|
 | `--bg-base` | `#eef3f8` | Page base under the aurora |
-| `--aurora` | 3 radial gradients in one hue family (teal `#2dd4bf`, cyan `#22d3ee`) at 0.18–0.30 alpha on `#edf5f5`. No second hue | Background light behind every pane |
+| `--background` | Neutral `#eef1f5` with a soft white light top-left and a faint slate shade bottom-right. No colour in the background; teal is only for accents | Behind every pane |
 | `--grid` | 1px lines `rgba(15,23,42,0.035)` every 32px | Background texture |
 | `--glass` | `rgba(255,255,255,0.5)` plus `--sheen` (diagonal white gradient 0.6 to 0.12) | Cards, header, menus |
 | `--glass-strong` | `rgba(255,255,255,0.86)` | Modals, dialogs, dropdowns |
