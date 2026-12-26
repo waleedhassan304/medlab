@@ -375,11 +375,17 @@ def period_figures(branch, d_from, d_to):
               .select_related('invoice').prefetch_related('profiles'))
     days = {d_from + datetime.timedelta(n): {'billed': ZERO, 'collected': ZERO, 'expenses': ZERO} for n in range((d_to - d_from).days + 1)}
     billed = cost = ZERO
+    tests = {d: {} for d in days}  # day -> test code -> number done
+    names = {}
     for o in orders:
+        day = timezone.localtime(o.created_at).date()
         for ln in order_lines(o):
             billed += ln['charged']
             cost += ln['cost']
-            days[timezone.localtime(o.created_at).date()]['billed'] += ln['charged']
+            days[day]['billed'] += ln['charged']
+            code = ln['profile'].code
+            names[code] = ln['profile'].name
+            tests[day][code] = tests[day].get(code, 0) + 1
     payments = list(Payment.objects.filter(invoice__branch=branch, created_at__date__range=(d_from, d_to))
                     .select_related('invoice__patient').order_by('-created_at'))
     methods, refunds = {}, ZERO
@@ -395,7 +401,7 @@ def period_figures(branch, d_from, d_to):
         + (AgentCommissionEntry.objects.filter(order__branch=branch, created_at__date__range=(d_from, d_to)).aggregate(s=models.Sum('commission_earned'))['s'] or ZERO)
     totals = {'billed': billed, 'collected': sum((p.amount for p in payments), ZERO), 'refunds': refunds, 'test_cost': cost,
               'commissions': commissions, 'expenses': expenses, 'net_profit': billed - cost - commissions - expenses}
-    return {k: float(v) for k, v in totals.items()}, days, methods, payments
+    return {k: float(v) for k, v in totals.items()}, days, methods, payments, (tests, names)
 
 
 class FinanceReportView(APIView):
@@ -407,7 +413,7 @@ class FinanceReportView(APIView):
     def get(self, request):
         b = resolve_branch(request)
         d_from, d_to = date_range(request)
-        totals, days, methods, payments = period_figures(b, d_from, d_to)
+        totals, days, methods, payments, (tests, names) = period_figures(b, d_from, d_to)
         rows = [{'at': timezone.localtime(p.created_at).strftime('%Y-%m-%d %H:%M'), 'invoice_number': p.invoice.invoice_number,
                  'patient': p.invoice.patient.full_name, 'method': p.payment_method, 'amount': float(p.amount),
                  'reference': p.transaction_reference or ''} for p in payments]
@@ -425,6 +431,7 @@ class FinanceReportView(APIView):
         return Response({'from': d_from, 'to': d_to, 'totals': totals, 'previous': previous,
                          'daily': [{'date': d, **{k: float(v) for k, v in day.items()}} for d, day in sorted(days.items())],
                          'methods': {k: float(v) for k, v in methods.items()},
+                         'test_daily': [{'date': d, 'counts': c} for d, c in sorted(tests.items())], 'test_names': names,
                          'transactions': rows[:200], 'transaction_count': len(rows)})  # shortcut: newest 200 on screen, the CSV has all
 
 
