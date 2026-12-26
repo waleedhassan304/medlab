@@ -231,7 +231,7 @@ class ReportsVaultView(PatientView):
         p = self.me(request)
         qs = DiagnosticOrder.objects.filter(patient=p, status=OrderStatus.DELIVERED).prefetch_related('profiles', 'specimens__results').order_by('-created_at')
         return Response([{'order_id': o.id, 'order_number': o.order_number, 'date': o.created_at, 'tests': [x.name for x in o.profiles.all()],
-                          'flagged': sum(1 for s in o.specimens.all() for r in s.results.all() if r.is_abnormal or r.is_critical_high or r.is_critical_low)} for o in qs])
+                          'flagged': sum(1 for s in o.specimens.all() if s.status != 'REJECTED' for r in s.results.all() if r.is_abnormal or r.is_critical_high or r.is_critical_low)} for o in qs])
 
 
 class ShareLinkView(PatientView):
