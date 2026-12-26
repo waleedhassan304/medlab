@@ -11,7 +11,7 @@ from apps.accounts.permissions import BranchScopedMixin, RoleAccess, is_super
 from apps.clinical.models import OrderStatus
 from apps.compliance.audit import log_action
 from apps.finance.models import AgentCommissionEntry, CommissionAgent, Expense, Invoice, Payment
-from core.views_labadmin import MONEY_ROLES, resolve_branch
+from core.views_labadmin import MONEY_ROLES, parse_date, resolve_branch
 
 ZERO = Decimal('0.00')
 
@@ -40,14 +40,18 @@ class ExpenseViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         qs = super().get_queryset()
         p = self.request.query_params
         if p.get('from'):
-            qs = qs.filter(spent_on__gte=p['from'])
+            qs = qs.filter(spent_on__gte=parse_date(p['from']))
         if p.get('to'):
-            qs = qs.filter(spent_on__lte=p['to'])
+            qs = qs.filter(spent_on__lte=parse_date(p['to']))
         return qs
 
     def perform_create(self, serializer):
         item = serializer.save(branch=resolve_branch(self.request), recorded_by=self.request.user)
         log_action(self.request, 'expense.create', item, {'amount': str(item.amount), 'category': item.category})
+
+    def perform_destroy(self, instance):
+        log_action(self.request, 'expense.delete', instance, {'amount': str(instance.amount), 'category': instance.category, 'spent_on': str(instance.spent_on)})
+        instance.delete()
 
     @action(detail=False, methods=['get'])
     def summary(self, request):
