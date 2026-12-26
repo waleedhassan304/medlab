@@ -28,6 +28,7 @@ WORKSTATION = {
     'REFERRING_DOCTOR': 'doctor_portal', 'PATIENT': 'patient_portal',
 }
 PREFERENCE_SCHEMA = {
+    'theme': lambda v: v in ('light', 'dark', 'system'),
     'worklist_refresh_seconds': lambda v: v in (0, 5, 30),
     'high_contrast': lambda v: isinstance(v, bool),
     'audio_alerts': lambda v: isinstance(v, bool),
