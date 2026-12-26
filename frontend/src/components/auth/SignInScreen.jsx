@@ -60,7 +60,7 @@ export default function SignInScreen({ onLoginSuccess }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col justify-center items-center p-6 antialiased font-sans">
+    <div className="auth-screen min-h-screen flex flex-col justify-center items-center p-6 antialiased font-sans">
       {/* Background Glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-teal-500/10 rounded-full blur-3xl"></div>
