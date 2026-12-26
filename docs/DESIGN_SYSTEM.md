@@ -39,6 +39,11 @@ Style: **minimal, futuristic, glass.** A calm clinical tool first: staff read re
 - **Section title.** Short accent bar before the title.
 - **Status pill.** Fully rounded.
 - **Coloured button.** Glossy top-left sheen and a glow in the button's own colour.
+- **One accent family across roles.** Decorative purple, indigo, blue and sky (buttons, text, tints, borders, the patient banner) render as teal to cyan. Every role's primary buttons are teal. Emerald, amber and rose are kept only for meaning (done, warning, critical).
+- **Tinted surfaces.** `bg-*-50` and `bg-*-100` render as translucent tints of their colour, so they read as glass.
+- **Status cells.** Active/Inactive, Expired and Low stock show as soft pills. Pills never wrap.
+- **Rows.** Table cells inside panes get 0.7rem vertical padding.
+- **Charts.** Teal and deep cyan for money in, rose for money out.
 - **Table.** No vertical rules. Header row on `--glass-soft`, uppercase small labels. Row dividers at 6% slate. Row hover: 40% white wash.
 - **Inputs.** 70% white glass, hairline border, 10px radius. Focus: 2px accent ring at 35% alpha, no layout shift.
 - **Buttons.** Primary keeps its role colour, gains a soft glow and a 1px lift on hover. Ghost buttons become glass.
