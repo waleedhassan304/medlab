@@ -136,7 +136,7 @@ export default function FrontDeskWorkstation() {
   };
 
   // POS Billing & Split Payment
-  const [cashPaid, setCashPaid] = useState('2000');
+  const [cashPaid, setCashPaid] = useState(''); // blank means the full net amount
   const [cardPaid, setCardPaid] = useState('0');
   const [discountPercent, setDiscountPercent] = useState('0');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
@@ -369,7 +369,9 @@ export default function FrontDeskWorkstation() {
   const additionalDiscountAmount = Math.min(Math.round((subtotal * Number(discountPercent || 0)) / 100), Math.max(0, discountCeiling - itemsDiscountTotal));
   const totalDiscount = itemsDiscountTotal + additionalDiscountAmount;
   const netTotal = Math.max(0, subtotal - totalDiscount);
-  const totalPaid = (Number(cashPaid) || 0) + (Number(cardPaid) || 0);
+  const cashTendered = cashPaid === '' ? netTotal : Number(cashPaid) || 0;
+  const cashTaken = Math.min(cashTendered, Math.max(0, netTotal - (Number(cardPaid) || 0))); // the rest is change
+  const totalPaid = cashTaken + (Number(cardPaid) || 0);
   const remainingBalance = Math.max(0, netTotal - totalPaid);
 
   // Checkout and Order Generation
@@ -407,7 +409,7 @@ export default function FrontDeskWorkstation() {
         discount_amount: Number(t.discount_amount || 0),
         net_price: Number(t.net_price || t.price)
       })),
-      cash_paid: Number(cashPaid) || 0,
+      cash_paid: cashTaken,
       card_paid: Number(cardPaid) || 0,
       profile_ids: selectedTests.map(t => t.id)
     };
@@ -439,7 +441,7 @@ export default function FrontDeskWorkstation() {
       });
       // Reset cart
       setSelectedTests([]);
-      setCashPaid('0');
+      setCashPaid('');
       setCardPaid('0');
       setDiscountPercent('0');
     } catch (err) {
@@ -1105,9 +1107,12 @@ export default function FrontDeskWorkstation() {
                   <input
                     type="number"
                     value={cashPaid}
+                    placeholder={`${netTotal} (full amount)`}
+                    aria-label="Cash tendered"
                     onChange={(e) => setCashPaid(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold"
                   />
+                  {cashTendered > cashTaken && <div className="text-xs font-bold text-amber-700 mt-1" role="status">Change to return: PKR {(cashTendered - cashTaken).toLocaleString()}</div>}
                 </div>
 
                 {SHOW_CARD && (<div>
