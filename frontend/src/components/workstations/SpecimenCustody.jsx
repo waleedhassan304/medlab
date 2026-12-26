@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { lookupSpecimen, getSpecimenCustody, aliquotSpecimen, storeSpecimen, disposeSpecimen, getStorage } from '../../services/api';
 
-const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-emerald-500';
-const btnCls = 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold';
+const inputCls = 'w-full px-2 py-1.5 border border-slate-300 rounded text-xs focus:ring-2 focus:ring-teal-500';
+const btnCls = 'px-3 py-1.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold';
 const Field = ({ label, children }) => (<label className="block text-xs font-semibold text-slate-600 space-y-1"><span>{label}</span>{children}</label>);
 const box = 'bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3';
 const fmt = (d) => (d ? new Date(d).toLocaleString() : '-');
