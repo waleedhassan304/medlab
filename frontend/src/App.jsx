@@ -24,6 +24,7 @@ import ServerStatusBadge from './components/ServerStatusBadge';
 import AccountMenu, { MENU_ONLY, MENU_TITLES } from './components/AccountMenu';
 import { SideNavProvider, SideNavList } from './components/SideNav';
 import { getStoredAuthUser, logoutUser, getBranches } from './services/api';
+import { setTheme } from './theme';
 
 // Strict Role-Based Access Control (RBAC) Workstation Permission Matrix
 const ROLE_WORKSTATION_MAP = {
@@ -127,6 +128,7 @@ export default function App() {
   }, [currentUser, activeRole, userRole]);
 
   const handleLoginSuccess = (user) => {
+    if (user.preferences?.theme) setTheme(user.preferences.theme);
     setCurrentUser(user);
     const userAllowed = ROLE_WORKSTATION_MAP[user.role] || ROLE_WORKSTATION_MAP.RECEPTIONIST;
     if (user.default_workstation && userAllowed.some(w => w.id === user.default_workstation)) {
