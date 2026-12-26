@@ -29,6 +29,47 @@ const Chart = ({ daily }) => {
     <div className="flex gap-4 text-[11px] text-slate-600">{series.map(([k, colour, name]) => <span key={k} className="flex items-center gap-1"><span className="w-3 h-3 inline-block" style={{ background: colour }} />{name}</span>)}<span className="ml-auto">Tallest bar {money(max)}</span></div></div>);
 };
 
+const TEST_COLOURS = ['#0f766e', '#14b8a6', '#0891b2', '#475569', '#f59e0b', '#f43f5e'];
+const weekStart = (iso) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso && d.toLocaleDateString('en-CA'); };
+const bucketOf = (iso, mode) => (mode === 'day' ? iso : mode === 'week' ? weekStart(iso) : iso.slice(0, 7));
+const bucketLabel = (key, mode) => (mode === 'month' ? new Date(`${key}-01T00:00:00`).toLocaleDateString([], { month: 'short', year: 'numeric' })
+  : mode === 'week' ? `Week of ${new Date(`${key}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : new Date(`${key}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }));
+
+// Tests done per day, week or month, stacked by test. The six busiest tests get their own colour, the rest are "Other".
+const TestTrends = ({ daily, names }) => {
+  const [mode, setMode] = useState('day');
+  const totals = {};
+  daily.forEach((d) => Object.entries(d.counts).forEach(([c, n]) => { totals[c] = (totals[c] || 0) + n; }));
+  const top = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, TEST_COLOURS.length).map(([c]) => c);
+  const buckets = new Map();
+  daily.forEach((d) => {
+    const key = bucketOf(String(d.date), mode);
+    const row = buckets.get(key) || {};
+    Object.entries(d.counts).forEach(([c, n]) => { const k = top.includes(c) ? c : 'OTHER'; row[k] = (row[k] || 0) + n; });
+    buckets.set(key, row);
+  });
+  const rows = [...buckets.entries()];
+  const series = [...top, ...(Object.keys(totals).length > top.length ? ['OTHER'] : [])];
+  const colour = (k) => (k === 'OTHER' ? '#cbd5e1' : TEST_COLOURS[top.indexOf(k)]);
+  const max = Math.max(1, ...rows.map(([, r]) => Object.values(r).reduce((a, b) => a + b, 0)));
+  const W = 720, H = 200, step = (W - 10) / Math.max(rows.length, 1), bar = Math.min(48, Math.max(2, step * 0.6));
+  const grand = Object.values(totals).reduce((a, b) => a + b, 0);
+  return (<div className="space-y-3">
+    <div className="flex items-center justify-between"><h3 className="font-bold text-base">Tests done <span className="text-xs font-normal text-slate-500">{grand} in this period</span></h3>
+      <div role="tablist" aria-label="Group tests by" className="flex gap-1">{[['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([id, label]) => (
+        <button key={id} role="tab" aria-selected={mode === id} onClick={() => setMode(id)} className={`px-3 py-1 rounded-lg text-xs font-semibold ${mode === id ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-white/70'}`}>{label}</button>))}</div></div>
+    {grand === 0 ? <div className="text-xs text-slate-400 py-6 text-center">No tests in this period.</div> : (<>
+      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full" role="img" aria-label={`Tests done per ${mode}`}>
+        {rows.map(([key, r], i) => { let y = H; const x = 5 + i * step + (step - bar) / 2; return (<g key={key}>
+          {series.map((k) => { const n = r[k] || 0; if (!n) return null; const h = n / max * (H - 10); y -= h; return <rect key={k} x={x} y={y} width={bar} height={h} rx="2" fill={colour(k)}><title>{`${bucketLabel(key, mode)}: ${k === 'OTHER' ? 'Other tests' : names[k] || k} ${n}`}</title></rect>; })}
+          {rows.length <= 16 && <text x={x + bar / 2} y={H + 13} fontSize="9" textAnchor="middle" fill="#64748b">{bucketLabel(key, mode).replace('Week of ', '')}</text>}
+        </g>); })}
+        <line x1="0" x2={W} y1={H} y2={H} stroke="#cbd5e1" /></svg>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">{series.map((k) => (<span key={k} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm inline-block" style={{ background: colour(k) }} />{k === 'OTHER' ? 'Other tests' : names[k] || k} <b className="text-slate-800">{k === 'OTHER' ? grand - top.reduce((a, c) => a + totals[c], 0) : totals[k]}</b></span>))}<span className="ml-auto">Tallest bar {max} tests</span></div>
+    </>)}
+  </div>);
+};
+
 export default function FinanceAnalytics({ say }) {
   const [range, setRange] = useState({ from: monthStart(), to: today() });
   const [data, setData] = useState(null);
@@ -56,6 +97,7 @@ export default function FinanceAnalytics({ say }) {
         <p className="text-xs text-slate-500">Net profit is billed minus test cost, commissions and expenses. If you record reagent purchases as expenses and also set test cost prices, reagents are counted twice.</p>
         <div className={box}><h3 className="font-bold text-base">Day by day</h3><Chart daily={data.daily} />
           <div className="text-xs text-slate-600">Money received by method: {Object.keys(data.methods).length === 0 ? 'none' : Object.entries(data.methods).map(([k, v]) => `${METHOD[k] || k} ${money(v)}`).join(' • ')}</div></div>
+        <div className={box}><TestTrends daily={data.test_daily} names={data.test_names} /></div>
         <div className={box}><h3 className="font-bold text-base">Daybook <span className="text-xs font-normal text-slate-500">{data.transaction_count} payments{data.transaction_count > 200 ? ', newest 200 shown' : ''}</span></h3>
           <table className="w-full text-left text-xs"><thead className="bg-slate-50 border-b text-slate-600 font-semibold"><tr><th className="py-2 px-3">Time</th><th className="py-2 px-3">Invoice</th><th className="py-2 px-3">Patient</th><th className="py-2 px-3">Method</th><th className="py-2 px-3 text-right">Amount</th><th className="py-2 px-3">Reference</th></tr></thead>
             <tbody className="divide-y">{data.transactions.length === 0 && <tr><td colSpan="6" className="py-4 text-center text-slate-400">No payments in this period.</td></tr>}
