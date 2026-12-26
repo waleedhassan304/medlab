@@ -43,6 +43,7 @@ await scenario('super admin adds a user through the form', async () => {
   await page.getByRole('button', { name: /Add User/ }).click();
   await page.getByLabel('Username').fill(`ui_${tag}`);
   await page.getByLabel('First name').fill('Ui');
+  await page.getByLabel('Branch').selectOption({ index: 1 });
   await page.getByLabel(/Initial password/).fill('Zq7!mTest#2026');
   await page.getByRole('button', { name: /^Save$/ }).click();
   await notice(page, /Saved/);
@@ -71,6 +72,7 @@ await scenario('doctor sends an electronic order', async () => {
   await page.getByRole('button', { name: /Order Entry/ }).click();
   await page.getByLabel('Patient full name').fill(`UI ${tag} Patient`);
   await page.getByLabel('Mobile phone').fill('03001112222');
+  await page.getByLabel('Age (years)').fill('40');
   await page.locator('input[type="checkbox"]').first().check();
   await page.getByRole('button', { name: /Send order to laboratory/ }).click();
   await notice(page, /sent to the laboratory/);
