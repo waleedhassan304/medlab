@@ -33,6 +33,7 @@ from apps.clinical.numbering import create_numbered_order
 from apps.shifts.assignment import assign_order
 from core.views_labadmin import order_lines, parse_date
 from apps.clinical.custody import record_event
+from apps.clinical.models import HomeCollectionRequest
 from apps.compliance.equipment import calibration_lock
 from apps.clinical.derived import DERIVED, apply_derived, maybe_auto_verify
 from django.core.mail import send_mail
@@ -81,8 +82,11 @@ class HL7IngestionView(APIView):
             return Response({"error": "No HL7 payload provided"}, status=status.HTTP_400_BAD_REQUEST)
         
         result = HL7MessageParser.ingest_hl7_message(raw_hl7)
-        log_action(request, 'hl7.ingest', 'HL7', {'bytes': len(raw_hl7), 'ok': not (isinstance(result, dict) and bool(result.get('error')))})
-        return Response(result, status=status.HTTP_200_OK)
+        ok = bool(result.get('results_created') or result.get('results_updated'))
+        log_action(request, 'hl7.ingest', 'HL7', {'bytes': len(raw_hl7), 'ok': ok, 'skipped': result.get('skipped', [])})
+        if not ok:
+            result['error'] = 'No result was stored. ' + ('Specimen not found.' if not result.get('specimen_found') else 'Check the analyte codes, or the results are already signed.')
+        return Response(result, status=status.HTTP_200_OK if ok else status.HTTP_422_UNPROCESSABLE_ENTITY)
 
 class DashboardStatsView(APIView):
     """
@@ -175,6 +179,8 @@ class UserViewSet(AuditedMixin, BranchScopedMixin, viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if self._is_last_super(instance):
             raise ValidationError({"error": "Cannot delete the last active Super Administrator."})
+        if instance.referred_orders.exists() or DoctorCommissionEntry.objects.filter(doctor=instance).exists():
+            raise ValidationError({"error": "This account has orders or commission history. Deactivate it instead."})
         super().perform_destroy(instance)
 
     @action(detail=True, methods=['post'])
@@ -281,6 +287,7 @@ class BranchViewSet(AuditedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ALL_STAFF
     write_roles = ['SUPER_ADMIN']
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']  # deactivate a branch, never delete it
 
 class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all()
@@ -361,7 +368,8 @@ class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             if name and phone:
                 q |= models.Q(full_name__iexact=name, phone_number=phone)
             if q:
-                found = list(Patient.objects.filter(q)[:5])
+                self_registered = models.Q(user_account__isnull=False) & ~models.Q(cnic=cnic) if cnic else models.Q(user_account__isnull=False)
+                found = list(Patient.objects.filter(q).exclude(self_registered)[:5])
                 if found:
                     return Response({"error": "A patient with the same CNIC, or the same name and phone, already exists.", "code": "DUPLICATE",
                                      "matches": [{"id": p.id, "mr_number": p.mr_number, "full_name": p.full_name} for p in found]}, status=status.HTTP_409_CONFLICT)
@@ -380,7 +388,8 @@ class PatientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         if not q:
             patients = self.get_queryset().order_by('-created_at')[:50]
         else:
-            exact = Patient.objects.filter(models.Q(mr_number__iexact=q) | models.Q(cnic=q))  # returning patients from any branch
+            base = self.get_queryset() if request.user.role in ('PATIENT', 'REFERRING_DOCTOR') else Patient.objects
+            exact = base.filter(models.Q(mr_number__iexact=q) | models.Q(cnic=q))  # staff find returning patients from any branch
             patients = (self.get_queryset().filter(
                 models.Q(full_name__icontains=q) |
                 models.Q(phone_number__icontains=q) |
@@ -415,7 +424,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     serializer_class = DiagnosticOrderSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ALL_STAFF + ['REFERRING_DOCTOR', 'PATIENT']
-    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'PATHOLOGIST', 'REFERRING_DOCTOR']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'PATHOLOGIST']
     action_roles = {'verify_order': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'], 'sign_report': ['SUPER_ADMIN', 'PATHOLOGIST'], 'narrative': ['SUPER_ADMIN', 'PATHOLOGIST'], 'return_to_bench': ['SUPER_ADMIN', 'PATHOLOGIST'], 'create_order_with_billing': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'REFERRING_DOCTOR']}
     branch_field = 'branch'
     doctor_field = 'referring_doctor'
@@ -546,7 +555,12 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def create_order_with_billing(self, request):
+        is_doctor = request.user.role == 'REFERRING_DOCTOR'
         data = request.data
+        if is_doctor:
+            data = {k: v for k, v in request.data.items() if k not in ('cash_paid', 'card_paid', 'discount_amount', 'test_items', 'tests', 'agent_id', 'patient_id', 'mr_number')}
+            if not str(data.get('age', '')).strip().isdigit():
+                return Response({"error": "Patient age is required."}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
             branch = request.user.assigned_branch or Branch.objects.first()
             
@@ -562,7 +576,8 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             elif mr_number:
                 patient = Patient.objects.filter(mr_number=mr_number).first()
             elif patient_phone:
-                patient = Patient.objects.filter(phone_number=patient_phone).first()
+                match = {'full_name__iexact': patient_name} if is_doctor else {}  # one phone often serves a whole family
+                patient = Patient.objects.filter(phone_number=patient_phone, **match).first()
 
             if not patient:
                 # Create brand new patient
@@ -579,7 +594,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                     city="Lahore",
                     registered_branch=branch
                 )
-            else:
+            elif not is_doctor:
                 # Update demographic info if provided
                 if patient_name and patient_name != 'Walk-in Patient':
                     patient.full_name = patient_name
@@ -801,7 +816,7 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     serializer_class = SpecimenSerializer
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', *BENCH, 'PATHOLOGIST', 'PHLEBOTOMIST']
-    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST']
+    write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH]
     action_roles = {'confirm_collection': ['SUPER_ADMIN', 'LAB_ADMIN', 'PHLEBOTOMIST', 'RECEPTIONIST'],
                     'accession': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH],
                     'reject': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PHLEBOTOMIST'],
@@ -957,6 +972,8 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         sp = self.get_object()
         if sp.status != SpecimenStatus.PENDING_DRAW:
             return Response({"error": f"Specimen is {sp.status}, only pending draws can be collected."}, status=status.HTTP_409_CONFLICT)
+        if HomeCollectionRequest.objects.filter(order=sp.order).exclude(status='CANCELLED').exists():
+            return Response({"error": "This tube belongs to a home visit. The phlebotomist collects it on the visit."}, status=status.HTTP_409_CONFLICT)
         if request.user.role == 'RECEPTIONIST' and not request.data.get('identity_verified'):
             return Response({"error": "Confirm the patient stated their full name and date of birth before collection."}, status=status.HTTP_400_BAD_REQUEST)
         sp.status = SpecimenStatus.COLLECTED
@@ -983,6 +1000,12 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     action_roles = {'enter': ['SUPER_ADMIN', *BENCH], 'notify_critical': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'],
                     'critical': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST']}
     branch_field = 'specimen__order__branch'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.request.user.role in ('PATIENT', 'REFERRING_DOCTOR'):
+            qs = qs.filter(specimen__order__status=OrderStatus.DELIVERED).exclude(specimen__status=SpecimenStatus.REJECTED)
+        return qs
 
     @action(detail=True, methods=['post'])
     def enter(self, request, pk=None):
@@ -1048,7 +1071,13 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def critical(self, request):
         """Page 27: critical results with no notification yet."""
         qs = self.get_queryset().filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True).exclude(specimen__status=SpecimenStatus.REJECTED)
-        return Response(ResultSerializer(qs[:100], many=True).data)
+        qs = qs.select_related('specimen__order__patient', 'specimen__order__referring_doctor')[:100]
+        rows = ResultSerializer(qs, many=True).data
+        for row, r in zip(rows, qs):
+            o = r.specimen.order
+            row.update(order_number=o.order_number, patient=o.patient.full_name, mr_number=o.patient.mr_number,
+                       referring_doctor=(o.referring_doctor.get_full_name() if o.referring_doctor else o.doctor_name_free_text) or '')
+        return Response(rows)
 
     @action(detail=True, methods=['post'])
     def notify_critical(self, request, pk=None):
@@ -1128,6 +1157,10 @@ class DoctorCommissionEntryViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE', 'REFERRING_DOCTOR']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        return qs.filter(order__status=OrderStatus.DELIVERED) if self.request.user.role == 'REFERRING_DOCTOR' else qs
     action_roles = {'settle_payout': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE'], 'summary': ['SUPER_ADMIN', 'LAB_ADMIN', 'FINANCE']}
     branch_field = 'invoice__branch'
     doctor_field = 'doctor'
@@ -1411,6 +1444,11 @@ class DoctorCommissionRuleViewSet(AuditedMixin, viewsets.ModelViewSet):
     write_roles = ['SUPER_ADMIN']
     audit_prefix = 'commission_rule'
 
+    def perform_create(self, serializer):
+        rule = serializer.save()
+        DoctorCommissionRule.objects.filter(doctor=rule.doctor, is_active=True).exclude(pk=rule.pk).update(is_active=False)
+        log_action(self.request, 'commission_rule.create', rule, {'fields': self._fields(), 'replaced_older': True})
+
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     """Page 6. Read only, Super Admin only. Filters: actor, action, date_from, date_to."""
@@ -1476,7 +1514,7 @@ class ConsolidatedPnLView(APIView):
             exp, agt = exp.filter(spent_on__lte=d_to), agt.filter(created_at__date__lte=d_to)
         zero = Decimal('0.00')
         rows = []
-        for b in Branch.objects.filter(is_active=True).order_by('code'):
+        for b in Branch.objects.order_by('code'):
             i = inv.filter(branch=b).aggregate(
                 gross=models.Sum('gross_amount'), disc=models.Sum('discount_amount'), net=models.Sum('net_amount'),
                 paid=models.Sum('paid_amount'), dues=models.Sum('dues_amount'))
