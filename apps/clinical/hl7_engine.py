@@ -93,17 +93,20 @@ class HL7MessageParser:
             order_num = data["obr"].get("placer_order", "")
             order = DiagnosticOrder.objects.filter(order_number=order_num).first()
             if order:
-                specimen = order.specimens.first()
+                specimen = order.specimens.filter(parent__isnull=True).exclude(status='REJECTED').first()
 
         results_created = 0
         results_updated = 0
+        skipped = []
+        if specimen and (specimen.status == 'REJECTED' or specimen.order.status in ('VERIFIED', 'DELIVERED', 'CANCELLED')):
+            skipped.append(f'{specimen.barcode} is {specimen.status} on a {specimen.order.status} order')
+            specimen = None
 
         if specimen:
             for item in data["obx_segments"]:
                 # Lookup Analyte by LOINC or code
                 analyte = Analyte.objects.filter(loinc_code=item["code"]).first() or \
-                          Analyte.objects.filter(code=item["code"]).first() or \
-                          Analyte.objects.filter(name__icontains=item["name"]).first()
+                          Analyte.objects.filter(code=item["code"]).first()
 
                 if analyte:
                     try:
@@ -113,17 +116,25 @@ class HL7MessageParser:
 
                     is_abnormal = item["abnormal_flag"].upper() in ['H', 'L', 'A', 'HIGH', 'LOW']
 
-                    res, created = Result.objects.update_or_create(
-                        specimen=specimen,
-                        analyte=analyte,
-                        defaults={
-                            "measured_value": str(item["value"]),
-                            "numeric_value": num_val,
-                            "unit": item["unit"] or analyte.unit,
-                            "reference_range_display": item["ref_range"],
-                            "is_abnormal": is_abnormal,
-                        }
-                    )
+                    res = Result.objects.filter(specimen=specimen, analyte=analyte).first()
+                    if res and res.verified_at:
+                        skipped.append(f'{analyte.code} already signed')
+                        continue
+                    created = res is None
+                    res = res or Result(specimen=specimen, analyte=analyte)
+                    res.measured_value = str(item["value"])[:100]
+                    res.numeric_value = num_val
+                    res.unit = item["unit"] or analyte.unit
+                    res.reference_range_display = item["ref_range"]
+                    res.is_abnormal = is_abnormal
+                    if num_val is not None:  # same reference, critical and delta rules as manual entry
+                        from apps.clinical import result_rules
+                        for k, v in result_rules.classify(res, num_val).items():
+                            setattr(res, k, v)
+                        delta = result_rules.delta_against_previous(res, num_val)
+                        if delta and delta.get('failed'):
+                            res.delta_flag = True
+                    res.save()
                     if created:
                         results_created += 1
                     else:
@@ -135,5 +146,6 @@ class HL7MessageParser:
             "specimen_barcode": barcode,
             "results_created": results_created,
             "results_updated": results_updated,
-            "segments_parsed": len(data["obx_segments"])
+            "segments_parsed": len(data["obx_segments"]),
+            "skipped": skipped,
         }
