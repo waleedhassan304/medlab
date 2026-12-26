@@ -68,5 +68,5 @@ export default function PublicVerifyPortal({ initialCode = '', standalone = fals
       {note && <div role="status" className="text-xs text-center text-slate-700">{note}</div>}
     </div>
   );
-  return standalone ? <div className="min-h-screen bg-slate-100 p-6">{body}</div> : body;
+  return standalone ? <div className="min-h-screen p-6">{body}</div> : body;
 }
