@@ -145,8 +145,8 @@ class DoctorPortalTests(ClinBase):
         self.assertTrue(r.content.startswith(b'%PDF'))
 
     def test_analytics_has_own_data_only(self):
-        self.order('O1', doctor=self.doc)
-        self.order('O2', doctor=self.doc2)
+        self.order('O1', doctor=self.doc, status='DELIVERED')
+        self.order('O2', doctor=self.doc2, status='DELIVERED')
         self.assertEqual(self.api(self.doc).get('/api/doctor/analytics/').json()['results_total'], 1)
 
 
