@@ -155,14 +155,14 @@ export default function App() {
 
   return (
     <SideNavProvider>
-    <div className="flex h-screen bg-slate-50 font-sans text-slate-800 antialiased overflow-hidden">
+    <div className="app-shell flex h-screen font-sans text-slate-800 antialiased overflow-hidden">
       {/* Sidebar Navigation */}
-      <aside className="w-64 bg-slate-900 text-slate-200 flex flex-col justify-between shadow-xl flex-shrink-0">
+      <aside className="app-sidebar w-64 text-slate-200 flex flex-col justify-between shadow-xl flex-shrink-0">
         <div>
           {/* Brand */}
           <div className="p-4 border-b border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-teal-500 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-teal-500/20">
+              <div className="brand-mark w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-md shadow-teal-500/20">
                 M
               </div>
               <div>
@@ -191,7 +191,7 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between shadow-sm z-10 flex-shrink-0">
+        <header className="app-header h-14 px-6 flex items-center justify-between shadow-sm z-10 flex-shrink-0">
           <div className="flex items-center gap-4">
             {currentUser && currentUser.role === 'SUPER_ADMIN' && <BranchSwitcher />}
             <h1 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
@@ -217,7 +217,7 @@ export default function App() {
         </header>
 
         {/* Dynamic Workspace Container */}
-        <section className="flex-1 overflow-auto p-6 bg-slate-50">
+        <section className="app-content flex-1 overflow-auto p-6">
           {activeRole === 'super_admin' && <SuperAdminDashboard />}
           {activeRole === 'lab_admin' && <LabAdminDashboard />}
           {activeRole === 'technician' && <TechnicianWorkstation />}
