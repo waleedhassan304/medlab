@@ -66,7 +66,7 @@ class CollectionQueueView(DeskView):
         today = timezone.localdate()
         tokens = tokens_for(b, today)
         rows = []
-        qs = Specimen.objects.filter(order__branch=b, status=SpecimenStatus.PENDING_DRAW).select_related('order__patient').prefetch_related('order__profiles')
+        qs = Specimen.objects.filter(order__branch=b, status=SpecimenStatus.PENDING_DRAW, order__home_collection__isnull=True).select_related('order__patient').prefetch_related('order__profiles')
         for s in qs:
             o = s.order
             rows.append({'specimen_id': s.id, 'barcode': s.barcode, 'token': tokens.get(o.id, '-'), 'priority': o.priority,
