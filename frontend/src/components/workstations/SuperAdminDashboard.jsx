@@ -226,7 +226,7 @@ export default function SuperAdminDashboard() {
             <div className="px-5 py-3 border-b bg-slate-50 font-bold text-xs uppercase text-slate-700">Branches ({stats.branches_active} active)</div>
             <table className="w-full text-left text-xs"><thead className="bg-slate-100/70 text-slate-600 font-semibold"><tr><th className="py-2.5 px-4">Code</th><th className="py-2.5 px-4">Name</th><th className="py-2.5 px-4">City</th><th className="py-2.5 px-4">Capacity/day</th><th className="py-2.5 px-4">Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{branches.map((b) => (
-                <tr key={b.id}><td className="py-2.5 px-4 font-bold">{b.code}</td><td className="py-2.5 px-4">{b.name}</td><td className="py-2.5 px-4">{b.city}</td><td className="py-2.5 px-4">{b.daily_capacity}</td><td className="py-2.5 px-4">{b.is_active ? 'Active' : 'Inactive'}</td></tr>))}</tbody></table>
+                <tr key={b.id}><td className="py-2.5 px-4 font-bold">{b.code}</td><td className="py-2.5 px-4">{b.name}</td><td className="py-2.5 px-4">{b.city}</td><td className="py-2.5 px-4">{b.daily_capacity}</td><td className="py-2.5 px-4"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${b.is_active ? 'bg-emerald-500/10 text-emerald-700' : 'bg-slate-400/15 text-slate-500'}`}>{b.is_active ? 'Active' : 'Inactive'}</span></td></tr>))}</tbody></table>
           </div>
         </div>
       )}
@@ -270,7 +270,7 @@ export default function SuperAdminDashboard() {
               <tr key={u.id}>
                 <td className="py-2.5 px-3 font-mono font-bold">{u.username}</td><td className="py-2.5 px-3">{u.first_name} {u.last_name}</td>
                 <td className="py-2.5 px-3">{(ROLE_OPTIONS.find(([c]) => c === u.role) || [])[1] || u.role}</td><td className="py-2.5 px-3">{u.branch_name || '-'}</td>
-                <td className="py-2.5 px-3">{u.is_active ? 'Active' : 'Inactive'}</td>
+                <td className="py-2.5 px-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${u.is_active ? 'bg-emerald-500/10 text-emerald-700' : 'bg-slate-400/15 text-slate-500'}`}>{u.is_active ? 'Active' : 'Inactive'}</span></td>
                 <td className="py-2.5 px-3 flex gap-2">
                   <button className={ghostCls} onClick={() => open('user', { ...u, assigned_branch: u.assigned_branch || '' })}>Edit</button>
                   <button className={ghostCls} onClick={() => open('password', { id: u.id, username: u.username })}>Reset password</button>
@@ -294,7 +294,7 @@ export default function SuperAdminDashboard() {
               <tr key={r.id}>
                 <td className="py-2.5 px-3 font-bold">{r.doctor_name}</td><td className="py-2.5 px-3">{r.rule_type === 'PERCENTAGE' ? 'Percentage' : 'Flat fee'}</td>
                 <td className="py-2.5 px-3 font-mono">{r.rule_type === 'PERCENTAGE' ? `${r.percentage_rate}%` : money(r.flat_fee_per_profile)}</td>
-                <td className="py-2.5 px-3 font-mono">{money(r.minimum_invoice_threshold)}</td><td className="py-2.5 px-3">{r.is_active ? 'Active' : 'Inactive'}</td>
+                <td className="py-2.5 px-3 font-mono">{money(r.minimum_invoice_threshold)}</td><td className="py-2.5 px-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${r.is_active ? 'bg-emerald-500/10 text-emerald-700' : 'bg-slate-400/15 text-slate-500'}`}>{r.is_active ? 'Active' : 'Inactive'}</span></td>
                 <td className="py-2.5 px-3 flex gap-2"><button className={ghostCls} onClick={() => open('rule', r)}>Edit</button>
                   <button className={ghostCls} onClick={async () => { const res = await updateCommissionRule(r.id, { is_active: !r.is_active }); res.success ? loadRules() : say(false, res.error); }}>{r.is_active ? 'Deactivate' : 'Activate'}</button></td>
               </tr>))}</tbody>
@@ -347,7 +347,7 @@ export default function SuperAdminDashboard() {
               <tr key={b.id}>
                 <td className="py-2.5 px-3 font-bold">{b.code}</td><td className="py-2.5 px-3">{b.name}</td><td className="py-2.5 px-3">{b.city}</td><td className="py-2.5 px-3">{b.phc_license_number || '-'}</td>
                 <td className="py-2.5 px-3">{b.phc_license_expiry ? <span className={b.phc_days_left < 30 ? 'text-rose-700 font-bold' : ''}>{b.phc_license_expiry}{b.phc_days_left < 30 ? ` (${b.phc_days_left} days left)` : ''}</span> : '-'}</td>
-                <td className="py-2.5 px-3">{b.is_active ? 'Active' : 'Inactive'}</td>
+                <td className="py-2.5 px-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${b.is_active ? 'bg-emerald-500/10 text-emerald-700' : 'bg-slate-400/15 text-slate-500'}`}>{b.is_active ? 'Active' : 'Inactive'}</span></td>
                 <td className="py-2.5 px-3 flex gap-2"><button className={ghostCls} onClick={() => open('branch', b)}>Edit</button>
                   <button className={ghostCls} onClick={async () => { const res = await updateBranch(b.id, { is_active: !b.is_active }); res.success ? loadBase() : say(false, res.error); }}>{b.is_active ? 'Deactivate' : 'Activate'}</button></td>
               </tr>))}</tbody>
