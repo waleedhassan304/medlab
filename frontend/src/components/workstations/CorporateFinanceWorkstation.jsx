@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import FinanceOps from './FinanceOps';
+import FinanceAnalytics, { DuesPanel } from './FinanceAnalytics';
+import TestProfit from './TestProfit';
+import { useSideNav } from '../SideNav';
 import { Building, FileText, CheckCircle2, AlertTriangle, Download, Plus } from 'lucide-react';
 import {
   getB2bClients, saveB2bClient, getB2bOverview, getB2bClaims, createB2bClaim, b2bClaimAction, generateB2bInvoice,
@@ -58,11 +61,18 @@ export default function CorporateFinanceWorkstation() {
     const r = await recordB2bPayment(clientId, pay.amount, pay.reference);
     r.success ? (say(true, `Payment applied. Remaining approved outstanding ${money(r.data.remaining_outstanding)}.`), setPay({ amount: '', reference: '' }), refresh()) : say(false, r.error);
   };
+  const [tab, setTab] = useState('trends');
+  useSideNav('main', [{ id: 'trends', label: 'Trends and daybook' }, { id: 'profit', label: 'Test profit' }, { id: 'dues', label: 'Patient dues' },
+    { id: 'b2b', label: 'Corporate billing' }, { id: 'ops', label: 'Expenses, refunds and agents' }], tab, (id) => setTab(id));
   const selected = clients.find((c) => String(c.id) === String(clientId));
 
   return (
     <div className="space-y-4">
       {notice && (<div role="status" className={`p-3 border rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}>{notice.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}<span>{notice.text}</span></div>)}
+      {tab === 'trends' && <FinanceAnalytics say={say} />}
+      {tab === 'profit' && <TestProfit say={say} />}
+      {tab === 'dues' && <DuesPanel say={say} />}
+      {tab === 'b2b' && (<div className="space-y-4">
       {overview && <div className="grid grid-cols-2 md:grid-cols-4 gap-4"><Card label="Active clients" value={overview.active_clients} /><Card label="Outstanding claims" value={money(overview.outstanding_total)} />
         {Object.entries(overview.by_status).filter(([k]) => k).map(([k, v]) => <Card key={k} label={k} value={v} />)}</div>}
 
@@ -120,7 +130,8 @@ export default function CorporateFinanceWorkstation() {
         </div>
         <p className="text-xs text-slate-500">Payments are applied to approved claims, oldest first. No bank or insurer connection: amounts and references are entered by hand.</p>
       </div>
-      <FinanceOps say={say} b2b />
+      </div>)}
+      {tab === 'ops' && <FinanceOps say={say} b2b />}
     </div>
   );
 }
