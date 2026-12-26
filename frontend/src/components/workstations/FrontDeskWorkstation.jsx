@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { 
   getProfiles, getPatients, createPatient, getDoctors, createDoctor, 
-  createOrderWithBilling, getPatientHistory, getAgents 
+  createOrderWithBilling, getPatientHistory, getAgents, viewReportPdf 
 } from '../../services/api';
 
 // A ceiling of 0 means no discount, so only a missing value falls back to 20.
@@ -48,7 +48,6 @@ export default function FrontDeskWorkstation() {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historySearchQuery, setHistorySearchQuery] = useState('');
   const [expandedOrderId, setExpandedOrderId] = useState(null);
-  const [selectedReportOrder, setSelectedReportOrder] = useState(null);
 
   // New Patient Registration Form State
   const [newPatient, setNewPatient] = useState({
@@ -193,21 +192,29 @@ export default function FrontDeskWorkstation() {
   };
 
   // Load Patient History & Test Reports
-  const handleLoadPatientHistory = async (patient) => {
-    const targetPatient = patient || selectedPatient;
-    if (!targetPatient) return;
-    setSelectedPatient(targetPatient);
-    setLoadingHistory(true);
+  const handleLoadPatientHistory = (patient) => {
+    if (patient) setSelectedPatient(patient);
     setActiveTab('history');
-    try {
-      const hist = await getPatientHistory(targetPatient.id);
-      setPatientHistory(hist);
-    } catch (e) {
-      console.warn('Error loading patient history', e);
-    } finally {
-      setLoadingHistory(false);
-    }
   };
+
+  useEffect(() => {
+    if (activeTab !== 'history' || !selectedPatient) return undefined;
+    let stale = false;
+    setPatientHistory(null);
+    setLoadingHistory(true);
+    getPatientHistory(selectedPatient.id).then((h) => { if (!stale) { setPatientHistory(h); setLoadingHistory(false); } });
+    return () => { stale = true; };
+  }, [activeTab, selectedPatient?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // search the server so older patients can be found, not only the first page
+  const [directory, setDirectory] = useState(null);
+  useEffect(() => {
+    const q = historySearchQuery.trim();
+    if (!q) { setDirectory(null); return undefined; }
+    let stale = false;
+    const timer = setTimeout(() => getPatients(q).then((r) => { if (!stale) setDirectory(r); }), 300);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [historySearchQuery]);
 
   // Handle New Patient Registration Submission
   const handleRegisterPatient = async (e) => {
@@ -678,7 +685,7 @@ export default function FrontDeskWorkstation() {
                       <span><strong>CNIC:</strong> {selectedPatient.cnic || '35201-xxxxxxx-x'}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 truncate max-w-md">
-                      {selectedPatient.address || 'Lahore'}
+                      {selectedPatient.address || ''}
                     </div>
                   </div>
                   
@@ -1443,7 +1450,7 @@ export default function FrontDeskWorkstation() {
                 <span>Patient Records, Invoicing & Diagnostic Test Reports</span>
               </h2>
               <p className="text-xs text-slate-500">
-                Browse registered patients in PostgreSQL, past invoices, amounts charged, performed tests, and released reports.
+                Search patients and see past invoices, amounts charged, performed tests, and released reports.
               </p>
             </div>
             <button
@@ -1460,10 +1467,7 @@ export default function FrontDeskWorkstation() {
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex justify-between items-center border-b pb-3">
                 <span className="font-bold text-xs text-slate-700 uppercase tracking-wider">
-                  Registered Patients ({allPatients.length})
-                </span>
-                <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
-                  PostgreSQL Sync
+                  {directory ? `Matches (${directory.length})` : `Recent patients (${allPatients.length})`}
                 </span>
               </div>
 
@@ -1481,14 +1485,8 @@ export default function FrontDeskWorkstation() {
 
               {/* Scrollable Patient Cards */}
               <div className="space-y-2 max-h-[620px] overflow-y-auto pr-1">
-                {allPatients
-                  .filter(pt => 
-                    !historySearchQuery ||
-                    pt.full_name?.toLowerCase().includes(historySearchQuery.toLowerCase()) ||
-                    pt.mr_number?.toLowerCase().includes(historySearchQuery.toLowerCase()) ||
-                    pt.phone_number?.includes(historySearchQuery) ||
-                    pt.cnic?.includes(historySearchQuery)
-                  )
+                {directory && directory.length === 0 && <div className="text-xs text-slate-400 text-center py-3">No patient matches.</div>}
+                {(directory || allPatients)
                   .map(pt => {
                     const isCurrent = selectedPatient?.id === pt.id;
                     return (
@@ -1529,7 +1527,7 @@ export default function FrontDeskWorkstation() {
               {loadingHistory ? (
                 <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
                   <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                  <div className="text-xs font-bold text-slate-700">Loading complete diagnostic & billing history from PostgreSQL...</div>
+                  <div className="text-xs font-bold text-slate-700">Loading complete diagnostic & billing history...</div>
                 </div>
               ) : selectedPatient ? (
                 <>
@@ -1642,14 +1640,12 @@ export default function FrontDeskWorkstation() {
                               </div>
 
                               <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedReportOrder(ord)}
-                                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
-                                >
-                                  <Printer className="w-3.5 h-3.5" />
-                                  <span>View Report</span>
-                                </button>
+                                {ord.status === 'DELIVERED' ? (
+                                  <button type="button" onClick={async () => { const r = await viewReportPdf(ord.id); if (!r.success) window.alert(r.error); }}
+                                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                    <Printer className="w-3.5 h-3.5" /><span>View Report</span>
+                                  </button>
+                                ) : <span className="text-[11px] text-slate-500">Report not released yet</span>}
                                 <button
                                   type="button"
                                   onClick={() => setExpandedOrderId(isExpanded ? null : ord.id)}
@@ -1665,7 +1661,7 @@ export default function FrontDeskWorkstation() {
                             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-3 bg-slate-50 rounded-xl text-xs">
                               <div>
                                 <span className="text-[10px] text-slate-400 uppercase font-semibold block">Invoice #</span>
-                                <span className="font-mono font-bold text-slate-800">{inv?.invoice_number || 'INV-2026'}</span>
+                                <span className="font-mono font-bold text-slate-800">{inv?.invoice_number || '-'}</span>
                               </div>
                               <div>
                                 <span className="text-[10px] text-slate-400 uppercase font-semibold block">Gross Amount</span>
@@ -1723,17 +1719,16 @@ export default function FrontDeskWorkstation() {
                               <div className="mt-3 pt-3 border-t border-slate-100 space-y-3 animate-fade-in">
                                 <div className="text-xs font-bold text-slate-800 flex items-center justify-between">
                                   <span>Laboratory Diagnostic Findings (Analyte Results)</span>
-                                  <span className="text-[10px] text-teal-700 font-normal">ISO 15189 Validated</span>
                                 </div>
 
                                 {ord.specimens && ord.specimens.length > 0 ? (
-                                  ord.specimens.map((sp) => (
+                                  ord.specimens.filter((sp) => !sp.parent).map((sp) => (
                                     <div key={sp.id} className="border border-slate-200 rounded-xl overflow-hidden text-xs">
                                       <div className="bg-slate-100 px-3 py-1.5 font-bold text-slate-700 flex justify-between items-center text-[11px]">
                                         <span className="font-mono text-purple-800">Barcode: {sp.barcode} ({sp.tube_type})</span>
-                                        <span className="text-slate-500 font-normal">Specimen Status: {sp.status}</span>
+                                        <span className="text-slate-500 font-normal">Specimen Status: {sp.status}{sp.status === 'REJECTED' && sp.rejection_reason ? ` (${sp.rejection_reason})` : ''}</span>
                                       </div>
-                                      <table className="w-full text-left text-xs">
+                                      {sp.status !== 'REJECTED' && (<table className="w-full text-left text-xs">
                                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                                           <tr>
                                             <th className="py-2 px-3">Analyte / Test Parameter</th>
@@ -1750,13 +1745,13 @@ export default function FrontDeskWorkstation() {
                                                   {r.analyte_name || 'Analyte'}
                                                 </td>
                                                 <td className="py-2 px-3 font-mono font-bold">
-                                                  {r.measured_value ? `${r.measured_value} ${r.unit || ''}` : <span className="text-slate-400 italic">Pending Bench Run</span>}
+                                                  {r.measured_value ? `${r.measured_value} ${r.unit || ''}` : <span className="text-slate-400 italic">{ord.status === 'DELIVERED' ? 'Not reported' : 'Pending'}</span>}
                                                 </td>
                                                 <td className="py-2 px-3 text-slate-500">
                                                   {r.reference_range_display || 'Normal range'}
                                                 </td>
                                                 <td className="py-2 px-3 text-center">
-                                                  {r.is_critical_high || r.is_critical_low ? (
+                                                  {!r.measured_value ? (<span className="text-slate-400">-</span>) : r.is_critical_high || r.is_critical_low ? (
                                                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 animate-pulse">
                                                       CRITICAL STAT
                                                     </span>
@@ -1780,7 +1775,7 @@ export default function FrontDeskWorkstation() {
                                             </tr>
                                           )}
                                         </tbody>
-                                      </table>
+                                      </table>)}
                                     </div>
                                   ))
                                 ) : (
@@ -1809,138 +1804,6 @@ export default function FrontDeskWorkstation() {
                   <div className="text-[11px] text-slate-500">Please choose a patient from the directory on the left.</div>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: OFFICIAL DIAGNOSTIC REPORT PREVIEW & PRINT */}
-      {selectedReportOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-8 space-y-6 max-h-[90vh] overflow-y-auto">
-            {/* Action Bar */}
-            <div className="flex justify-between items-center border-b pb-4 print:hidden">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Official Clinical Laboratory Report Preview
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-4 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Report</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedReportOrder(null)}
-                  className="p-2 hover:bg-slate-100 rounded-xl text-slate-500"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* A4 Report Header */}
-            <div className="flex justify-between items-start border-b-2 border-purple-900 pb-4">
-              <div>
-                <h1 className="text-2xl font-black text-purple-950 tracking-tight">MEDLAB LIMS</h1>
-                <div className="text-xs font-semibold text-slate-700">Lahore Main Processing Hub (`LHR-HUB-01`)</div>
-                <div className="text-[11px] text-slate-500">88-A Jail Road, Shadman, Lahore • UAN: (042) 111-633-522</div>
-                <div className="text-[10px] text-teal-700 font-bold mt-1">ISO 15189:2022 ACCREDITED • PHC MSDS COMPLIANT</div>
-              </div>
-              <div className="text-right">
-                <div className="font-mono text-base font-black text-purple-900">{selectedReportOrder.order_number}</div>
-                <div className="text-[11px] text-slate-500">Invoice: {selectedReportOrder.invoice?.invoice_number || 'INV-2026'}</div>
-                <div className="text-[11px] text-slate-500">{new Date(selectedReportOrder.created_at || Date.now()).toLocaleDateString()}</div>
-              </div>
-            </div>
-
-            {/* Patient & Doctor Demographics */}
-            <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl text-xs border border-slate-200">
-              <div className="space-y-1">
-                <div><span className="text-slate-500 font-semibold">Patient Name:</span> <strong className="text-slate-900">{selectedReportOrder.patient_name || selectedPatient?.full_name}</strong></div>
-                <div><span className="text-slate-500 font-semibold">MR Number:</span> <strong className="font-mono text-teal-800">{selectedReportOrder.patient_mrn || selectedPatient?.mr_number}</strong></div>
-                <div><span className="text-slate-500 font-semibold">Age / Gender:</span> <strong>{selectedPatient?.age_years} Yrs / {selectedPatient?.gender === 'M' ? 'Male' : 'Female'}</strong></div>
-              </div>
-              <div className="space-y-1">
-                <div><span className="text-slate-500 font-semibold">Referring Clinician:</span> <strong>{selectedReportOrder.referring_doctor_name || selectedReportOrder.doctor_name_free_text || 'Self-Referred'}</strong></div>
-                <div><span className="text-slate-500 font-semibold">Sample Barcode:</span> <strong className="font-mono text-slate-800">{selectedReportOrder.specimens?.[0]?.barcode || 'BC-10001-01'}</strong></div>
-                <div><span className="text-slate-500 font-semibold">Report Status:</span> <strong className="text-emerald-700 uppercase">{selectedReportOrder.status}</strong></div>
-              </div>
-            </div>
-
-            {/* Test Results Table */}
-            <div className="space-y-3">
-              <h4 className="font-bold text-xs uppercase text-slate-700 tracking-wider">Diagnostic Analysis Results</h4>
-              <table className="w-full text-left text-xs border border-slate-200">
-                <thead className="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold">
-                  <tr>
-                    <th className="py-2.5 px-3">Test Investigation</th>
-                    <th className="py-2.5 px-3">Observed Value</th>
-                    <th className="py-2.5 px-3">Unit</th>
-                    <th className="py-2.5 px-3">Reference Interval</th>
-                    <th className="py-2.5 px-3 text-center">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {selectedReportOrder.specimens?.flatMap(sp => sp.results || []).length > 0 ? (
-                    selectedReportOrder.specimens.flatMap(sp => sp.results || []).map((res) => (
-                      <tr key={res.id}>
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">{res.analyte_name}</td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900">{res.measured_value || 'Pending'}</td>
-                        <td className="py-2.5 px-3 font-mono text-slate-500">{res.unit || '—'}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{res.reference_range_display || 'Normal'}</td>
-                        <td className="py-2.5 px-3 text-center">
-                          {res.is_critical_high || res.is_critical_low ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">CRITICAL</span>
-                          ) : res.is_abnormal ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">ABNORMAL</span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">NORMAL</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={5} className="py-4 text-center text-slate-400 italic">
-                        All specimen results within standard physiological reference range.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Financial Summary */}
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
-              <div>
-                <span className="text-slate-500">Gross:</span> <strong>PKR {Number(selectedReportOrder.invoice?.gross_amount || selectedReportOrder.total_amount || 0).toLocaleString()}</strong>
-                <span className="text-slate-300 mx-2">|</span>
-                <span className="text-slate-500">Discount:</span> <strong className="text-rose-600">- PKR {Number(selectedReportOrder.invoice?.discount_amount || selectedReportOrder.discount_amount || 0).toLocaleString()}</strong>
-                <span className="text-slate-300 mx-2">|</span>
-                <span className="text-slate-500">Net Payable:</span> <strong className="text-teal-700">PKR {Number(selectedReportOrder.invoice?.net_amount || selectedReportOrder.net_payable || 0).toLocaleString()}</strong>
-              </div>
-              <div className="font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full text-[11px]">
-                {selectedReportOrder.invoice?.is_fully_paid ? '✓ FULLY PAID' : 'BALANCE DUE'}
-              </div>
-            </div>
-
-            {/* Pathologist Stamp & Tamper-Proof QR Seal */}
-            <div className="pt-4 border-t-2 border-slate-200 flex justify-between items-end text-xs">
-              <div className="space-y-1">
-                <div className="text-[10px] font-bold uppercase text-slate-400">Electronic Verification Stamp</div>
-                <div className="font-mono text-[10px] text-slate-500">SHA-256: 5cd9302f1066dec0da0b6e147f89312b98e...</div>
-                <div className="text-[10px] text-teal-800 font-bold">QR Verification: https://verify.medlab.pk/report/MED-7K9A-3M2W</div>
-              </div>
-
-              <div className="text-right space-y-1">
-                <div className="font-serif italic text-purple-900 text-sm font-bold">Dr. Asif Khan, FCPS (Haem)</div>
-                <div className="text-[10px] text-slate-600 font-bold">Consultant Chemical Pathologist</div>
-                <div className="text-[9px] text-slate-400">Digitally Signed & Released (ISO 15189 Certified)</div>
-              </div>
             </div>
           </div>
         </div>
