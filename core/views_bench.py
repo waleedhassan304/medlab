@@ -12,7 +12,7 @@ from apps.shifts.assignment import name_of
 from apps.accounts.permissions import RoleAccess, BENCH, is_super
 from apps.clinical.models import Result, Specimen, SpecimenStatus
 from apps.compliance.audit import log_action
-from apps.compliance.models import CriticalNotification, QualityControlRun
+from apps.compliance.models import AuditLog, CriticalNotification, QualityControlRun
 from apps.shifts.models import ShiftAttendance, ShiftRoster
 from apps.shifts.rules import SHIFT_HOURS, window
 
@@ -136,7 +136,7 @@ def open_qc_rejects():
 
 
 def unnotified_criticals(branch_id):
-    qs = Result.objects.filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True)
+    qs = Result.objects.filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True).exclude(specimen__status=SpecimenStatus.REJECTED)
     return qs.filter(specimen__order__branch_id=branch_id) if branch_id else qs
 
 
@@ -151,8 +151,12 @@ class WorklistView(BenchView):
 
     def get(self, request):
         now = timezone.now()
-        qs = self.scoped_specimens(request).filter(status=SpecimenStatus.RECEIVED_BENCH).select_related(
+        qs = self.scoped_specimens(request).filter(status=SpecimenStatus.RECEIVED_BENCH, order__status__in=['ORDERED', 'COLLECTED', 'IN_PROCESS']).select_related(
             'order__patient', 'department').prefetch_related('order__profiles', 'results')
+        qs = list(qs)
+        returned = {}  # order id -> latest pathologist reason
+        for log in AuditLog.objects.filter(action='order.return', entity_id__in=[str(s.order_id) for s in qs]).order_by('created_at'):
+            returned[log.entity_id] = log.detail.get('reason')
         rows = []
         for s in qs:
             o = s.order
@@ -161,11 +165,9 @@ class WorklistView(BenchView):
             target = target_minutes(o)
             results = list(s.results.all())
             pending = [x for x in results if not (x.measured_value or '').strip()]
-            if o.status == 'VERIFIED':
-                continue
             rows.append({
                 'specimen_id': s.id, 'barcode': s.barcode, 'priority': o.priority, 'mr_number': o.patient.mr_number,
-                'patient': o.patient.full_name, 'age': o.patient.age_years, 'sex': o.patient.gender,
+                'returned_reason': returned.get(str(o.id)), 'patient': o.patient.full_name, 'age': o.patient.age_years, 'sex': o.patient.gender,
                 'profiles': [p.name for p in o.profiles.all()], 'department': s.department.name,
                 'assigned_technician': name_of(o.assigned_technician), 'mine': o.assigned_technician_id == request.user.id,
                 'order_id': o.id, 'order_number': o.order_number, 'target_minutes': target, 'elapsed_minutes': elapsed,
