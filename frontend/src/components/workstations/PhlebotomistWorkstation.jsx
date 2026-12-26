@@ -27,7 +27,7 @@ export default function PhlebotomistWorkstation() {
       if (Date.now() - lastSent.current < 15000) return;
       lastSent.current = Date.now();
       visitAction(active.id, 'location', { latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) });
-    }, () => {}, { enableHighAccuracy: true });
+    }, () => say(false, 'Location sharing is off. Allow location for this site so the patient can track you.'), { enableHighAccuracy: true });
     return () => navigator.geolocation.clearWatch(watch.current);
   }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -51,7 +51,7 @@ export default function PhlebotomistWorkstation() {
         {data.visits.map((v) => { const s = f(v.id); return (
           <div key={v.id} className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3">
             <div className="flex justify-between items-start"><div><div className="font-bold text-sm">{new Date(v.slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} {v.patient} <span className="text-slate-400 text-xs">{v.age}/{v.sex}</span></div>
-              <div className="text-xs text-slate-600">{v.address}</div></div><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${TONE[v.status] || ''}`}>{v.status}</span></div>
+              <div className="text-xs text-slate-600">{v.address}</div>{v.phone && <a className="text-xs font-bold text-sky-700 underline" href={`tel:${v.phone}`}>Call {v.phone}</a>}</div><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${TONE[v.status] || ''}`}>{v.status}</span></div>
             <div className="text-xs">Order {v.order_number}. Collect on delivery: <b>PKR {Number(v.total || 0).toLocaleString()}</b> (record the payment at the front desk).</div>
             <div className="flex flex-wrap gap-2">
               <a className={ghostCls} target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address)}`}><MapPin className="inline w-3.5 h-3.5 mr-1" />Open in Maps</a>
@@ -66,7 +66,7 @@ export default function PhlebotomistWorkstation() {
                 <input aria-label="Bag temperature" type="number" step="0.1" placeholder="Transport bag temperature in Celsius (2 to 8)" className={inputCls} value={s.temperature} onChange={(e) => set(v.id, { temperature: e.target.value })} />
                 <div className="flex gap-2"><button className={btnCls} disabled={!s.identity || !s.scanned || s.temperature === ''} onClick={() => collect(v)}>Confirm collection</button></div>
               </div>)}
-            {(v.status === 'EN_ROUTE' || v.status === 'ARRIVED') && (
+            {['ASSIGNED', 'EN_ROUTE', 'ARRIVED'].includes(v.status) && (
               <div className="flex gap-2 items-end"><input aria-label="Reason for failed visit" placeholder="Reason if the visit cannot be completed" className={inputCls} value={s.reason} onChange={(e) => set(v.id, { reason: e.target.value })} /><button className={ghostCls} disabled={s.reason.trim().length < 5} onClick={() => act(v, 'fail', { reason: s.reason })}>Cancel visit</button></div>)}
           </div>); })}
       </>)}
