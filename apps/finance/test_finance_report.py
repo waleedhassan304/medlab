@@ -30,6 +30,8 @@ class FinanceReportTests(TestCase):
         self.assertEqual((r['totals']['billed'], r['totals']['collected'], r['totals']['net_profit']), (800.0, 800.0, 400.0))
         self.assertEqual(r['transaction_count'], 1)
         self.assertEqual(r['previous']['billed'], 0)
+        self.assertEqual(sum(d['counts'].get('A', 0) for d in r['test_daily']), 1)
+        self.assertEqual(r['test_names'], {'A': 'A'})
         self.assertEqual(self.c.get('/api/reports/test-profit/').json()['totals']['profit'], 400.0)
 
     def test_csv_is_formula_safe_and_range_is_validated(self):
