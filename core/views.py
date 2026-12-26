@@ -415,7 +415,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, RoleAccess]
     read_roles = ALL_STAFF + ['REFERRING_DOCTOR', 'PATIENT']
     write_roles = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'PATHOLOGIST', 'REFERRING_DOCTOR']
-    action_roles = {'verify_order': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'], 'sign_report': ['SUPER_ADMIN', 'PATHOLOGIST'], 'narrative': ['SUPER_ADMIN', 'PATHOLOGIST'], 'create_order_with_billing': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'REFERRING_DOCTOR']}
+    action_roles = {'verify_order': ['SUPER_ADMIN', 'LAB_ADMIN', *BENCH, 'PATHOLOGIST'], 'sign_report': ['SUPER_ADMIN', 'PATHOLOGIST'], 'narrative': ['SUPER_ADMIN', 'PATHOLOGIST'], 'return_to_bench': ['SUPER_ADMIN', 'PATHOLOGIST'], 'create_order_with_billing': ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'REFERRING_DOCTOR']}
     branch_field = 'branch'
     doctor_field = 'referring_doctor'
     patient_field = 'patient__user_account'
@@ -433,8 +433,18 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def verify_order(self, request, pk=None):
         order = self.get_object()
+        if order.status not in (OrderStatus.ORDERED, OrderStatus.COLLECTED, OrderStatus.IN_PROCESS):
+            return Response({"error": f"Order is {order.status} and cannot be sent to the pathologist."}, status=status.HTTP_409_CONFLICT)
+        live = order.specimens.filter(parent__isnull=True).exclude(status=SpecimenStatus.REJECTED)
+        waiting = [s.barcode for s in live if s.status not in (SpecimenStatus.RECEIVED_BENCH, SpecimenStatus.PROCESSED)]
+        if waiting:
+            return Response({"error": f"Not received at the bench yet: {', '.join(waiting)}."}, status=status.HTTP_409_CONFLICT)
+        rows = Result.objects.filter(specimen__in=live)
+        missing = [r.analyte.name for r in rows.select_related('analyte') if not (r.measured_value or '').strip()]
+        if missing or not rows:
+            return Response({"error": f"Enter all results first: {', '.join(missing)}." if missing else "This order has no result parameters. Add them in Tests and Prices."}, status=status.HTTP_409_CONFLICT)
         order.status = OrderStatus.VERIFIED
-        order.save()
+        order.save(update_fields=['status'])
         log_action(request, 'order.verify', order, {'order_number': order.order_number})
 
         # Check for critical panic findings to trigger urgent notification
@@ -450,6 +460,20 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         return Response({"status": "SUCCESS", "message": f"Order {order.order_number} verified and released to Pathologist queue."})
 
     @action(detail=True, methods=['post'])
+    def return_to_bench(self, request, pk=None):
+        """Pathologist sends a verified order back for a repeat or correction."""
+        order = self.get_object()
+        if order.status != OrderStatus.VERIFIED:
+            return Response({"error": "Only an order awaiting signature can be returned."}, status=status.HTTP_409_CONFLICT)
+        reason = str(request.data.get('reason', '')).strip()
+        if len(reason) < 5:
+            return Response({"error": "Give a reason (5+ characters)."}, status=status.HTTP_400_BAD_REQUEST)
+        order.status = OrderStatus.IN_PROCESS
+        order.save(update_fields=['status'])
+        log_action(request, 'order.return', order, {'reason': reason[:200]})
+        return Response({"status": "SUCCESS", "message": f"{order.order_number} returned to the bench."})
+
+    @action(detail=True, methods=['post'])
     def sign_report(self, request, pk=None):
         """Page 50: re-authenticate with the account password, then sign and release.
         Blocked when a critical value was never notified (unless a reason is given) or a QC lock is open."""
@@ -459,7 +483,7 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         if not request.user.check_password(str(request.data.get('password', ''))):
             log_action(request, 'order.sign_denied', order, {'reason': 'bad_password'})
             return Response({"error": "Password confirmation failed."}, status=status.HTTP_403_FORBIDDEN)
-        results = Result.objects.filter(specimen__order=order)
+        results = Result.objects.filter(specimen__order=order).exclude(specimen__status=SpecimenStatus.REJECTED)
         crit_open = results.filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True)
         reason = str(request.data.get('release_with_pending_reason', '')).strip()
         if crit_open.exists() and len(reason) < 10:
@@ -722,6 +746,9 @@ class DiagnosticOrderViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             cash_paid = Decimal(str(data.get('cash_paid', 0)))
             card_paid = Decimal(str(data.get('card_paid', 0)))
             total_paid = cash_paid + card_paid
+            if cash_paid < 0 or card_paid < 0 or total_paid > final_net_payable:
+                transaction.set_rollback(True)
+                return Response({"error": f"Payment of PKR {total_paid} does not match the net bill of PKR {final_net_payable}. Take at most the net amount and return the change."}, status=status.HTTP_400_BAD_REQUEST)
             dues = max(Decimal("0.00"), final_net_payable - total_paid)
 
             inv = Invoice.objects.create(
@@ -884,6 +911,15 @@ class SpecimenViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             sp.order.status = OrderStatus.IN_PROCESS
             sp.order.save(update_fields=['status'])
         record_event(sp, 'RECEIVED', request.user, note='Accessioned at the bench')
+        if not sp.parent_id and not sp.results.exists():
+            # a redraw (or a test given parameters after the order) starts with blank rows to fill in
+            used = Result.objects.filter(specimen__order=sp.order).exclude(specimen__status=SpecimenStatus.REJECTED).values('analyte_id')
+            if '-R' in sp.barcode:
+                wanted = Analyte.objects.filter(pk__in=Result.objects.filter(specimen__order=sp.order, specimen__barcode__startswith=sp.barcode.split('-R')[0]).values('analyte_id'))
+            else:
+                wanted = Analyte.objects.filter(profile__in=sp.order.profiles.all(), profile__department=sp.department)
+            for a in wanted.exclude(pk__in=used):
+                Result.objects.create(specimen=sp, analyte=a, measured_value='', unit=a.unit or '', reference_range_display='Pending Analysis')
         log_action(request, 'specimen.accession', sp, {'barcode': sp.barcode})
         return Response({"status": "SUCCESS", "barcode": sp.barcode})
 
@@ -1010,7 +1046,7 @@ class ResultViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def critical(self, request):
         """Page 27: critical results with no notification yet."""
-        qs = self.get_queryset().filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True)
+        qs = self.get_queryset().filter(models.Q(is_critical_high=True) | models.Q(is_critical_low=True), critical_notifications__isnull=True).exclude(specimen__status=SpecimenStatus.REJECTED)
         return Response(ResultSerializer(qs[:100], many=True).data)
 
     @action(detail=True, methods=['post'])
