@@ -111,7 +111,7 @@ export default function DoctorPortal() {
             <Field label="Patient full name"><input required className={inputCls} value={cpoe.patient_name} onChange={(e) => setCpoe({ ...cpoe, patient_name: e.target.value })} /></Field>
             <Field label="Mobile phone"><input required className={inputCls} value={cpoe.phone} onChange={(e) => setCpoe({ ...cpoe, phone: e.target.value })} /></Field>
             <Field label="Gender"><select className={inputCls} value={cpoe.gender} onChange={(e) => setCpoe({ ...cpoe, gender: e.target.value })}><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></Field>
-            <Field label="Age (years)"><input type="number" min="0" max="120" className={inputCls} value={cpoe.age} onChange={(e) => setCpoe({ ...cpoe, age: e.target.value })} /></Field>
+            <Field label="Age (years)"><input required type="number" min="0" max="120" className={inputCls} value={cpoe.age} onChange={(e) => setCpoe({ ...cpoe, age: e.target.value })} /></Field>
             <Field label="Priority"><select className={inputCls} value={cpoe.priority} onChange={(e) => setCpoe({ ...cpoe, priority: e.target.value })}><option value="ROUTINE">Routine</option><option value="URGENT">Urgent</option><option value="STAT">STAT</option></select></Field>
           </div>
           <div className="text-xs font-semibold text-slate-600">Investigations</div>
